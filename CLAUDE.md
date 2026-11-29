@@ -35,7 +35,10 @@ in locali/index.html), spunte e voci per serata in `serate[].fatti`, `extra` (so
 tolte solo lì). Sezione "Checklist" in Zona Calda per cambiare il modello.
 Spese di Zona Calda: `chi` = chi l'ha anticipata (Giordano o David, `ZC_SOCI`; la spesa diventa pagata). A fine serata si fanno i conti:
 `ripresa: true` = soldi già presi dall'incasso (pulsante "Anticipata" → "Pagata" sulla spesa, o "Pagato tutto a X" nel riquadro
-"Conti della serata", che mostra per ognuno anticipato, già pagato e da prendere, e il totale da prendere dall'incasso). In "Tutte le serate"
+"Conti della serata", che mostra per ognuno anticipato, già pagato e da prendere, e il totale da prendere dall'incasso).
+Incassi di Zona Calda (`incassi`: serata, cent, metodo "pos"|"cash", cat, nota): dentro la serata pulsante "Aggiungi incasso",
+riquadri Incassi (POS/Cash) e Utile (incassi − spese), elenco prima delle spese; nei Conti il cash che resta dopo gli anticipi.
+In "Tutte le serate": incassi e utile totali e "Incassi per serata". In "Tutte le serate"
 accanto a "Spesa di tutte le serate" c'è "Spesa per la prossima serata" (serata già scelta).
 Zona Calda è anche l'altro progetto: il sito zonacaldaclubuse.it (repo `sito-zonacalda`: lista, inviti, porta, staff,
 backstage, regia, Foglio Google). Nella sezione ci sono i link alle sue pagine. Le serate si creano dall'app ("+ Serata");
