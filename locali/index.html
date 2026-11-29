@@ -25,7 +25,8 @@
   un'organizzazione: niente tavoli, tutto è diviso per serata (ogni spesa appartiene a una serata, o alle spese generali).
   Dati cifrati nella cassaforte comune (comune/cassaforte.js), voce bilancio/{uid}/locali/locali:
   {v:3, locali:[{id, nome, perc}], tavoli:[{id, locale, data:'AAAA-MM-GG', cent, perc, nome, pagata}],
-   serate:[{id, nome, data:'AAAA-MM-GG'}], spese:[{id, data:'AAAA-MM-GG', cent, desc, cat, serata:id|'' (generali), nota, pagata, chi (chi l'ha anticipata), ripresa (soldi già ripresi a fine serata)}]}
+   serate:[{id, nome, data:'AAAA-MM-GG'}], spese:[{id, data:'AAAA-MM-GG', cent, desc, cat, serata:id|'' (generali), nota, pagata, chi (chi l'ha anticipata), ripresa (soldi già ripresi a fine serata)}],
+   incassi:[{id, serata:id, cent, metodo:'pos'|'cash', cat (Ingressi, Bar, Tavoli…), nota}]}
   Ogni tavolo tiene la percentuale del momento in cui è stato segnato. Loghi in locali/loghi/ con i colori originali (Room 26 e HYN dal sito Elite
   prima della ricolorazione in oro, Grotta Aurelia, il diavoletto dal sito di Zona Calda senza il fondo nero).
 -->
@@ -239,6 +240,13 @@
   .conti .cr .stato{grid-column:1/-1;justify-self:start}
   .conti .ctot{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;font-weight:800;padding-top:4px}
   .conti .ctot b{color:var(--acc-ink)}
+  .conti .ctot.sub{font-size:12.5px;font-weight:700;padding-top:0;color:var(--tile-ink2)}
+  /* incassi: POS o Cash */
+  .metodo{flex:none;min-height:28px;display:inline-flex;align-items:center;border-radius:99px;padding:0 10px;font-size:11px;font-weight:800;border:1px solid #bfe3cd;background:#e3f4ea;color:var(--ok)}
+  .metodo.pos{border-color:#c9d7f2;background:#eaf0fb;color:#2a55a8}
+  .scelta2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .scelta2 button{min-height:48px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:#fff;font-size:15px;font-weight:800;cursor:pointer}
+  .scelta2 button[aria-pressed="true"]{background:var(--acc);border-color:var(--acc)}
   .sito-zc{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:18px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
   .sito-zc .sz-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2)}
   .sito-zc .sz-h b{color:#fff;font-size:13.5px}
@@ -350,6 +358,27 @@
 </dialog>
 
 <!-- aggiungi o modifica una spesa di Zona Calda -->
+<dialog id="dlg-incasso" aria-labelledby="in-tit">
+  <form class="box glass" id="form-incasso" method="dialog" novalidate>
+    <div class="box-h"><h2 id="in-tit">Nuovo incasso</h2><button class="tondo" type="button" data-chiudi aria-label="Chiudi">✕</button></div>
+    <div class="campi">
+      <div class="tutta"><div class="scelta2" id="i-metodo" role="group" aria-label="Come è entrato">
+        <button type="button" data-m="pos" aria-pressed="false">POS</button><button type="button" data-m="cash" aria-pressed="true">Cash</button></div></div>
+      <label>Importo (€)<input id="i-importo" type="text" inputmode="decimal" autocomplete="off" placeholder="es. 1.200" required></label>
+      <label>Serata<select id="i-serata"></select></label>
+      <label class="tutta">Da cosa<input id="i-cat" type="text" list="l-icat" maxlength="40" autocomplete="off" placeholder="es. Ingressi, Bar, Tavoli"></label>
+      <label class="tutta">Nota (facoltativa)<input id="i-nota" type="text" maxlength="120" autocomplete="off"></label>
+    </div>
+    <datalist id="l-icat"></datalist>
+    <p class="err" id="i-err" role="alert"></p>
+    <div class="azioni">
+      <button class="sec rosso" type="button" id="i-elimina" hidden>Elimina</button>
+      <span class="spazio"></span>
+      <button class="sec" type="button" data-chiudi>Annulla</button>
+      <button class="pill" type="submit" id="i-salva">Salva</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="dlg-spesa" aria-labelledby="sp-tit">
   <form class="box glass" id="form-spesa" method="dialog" novalidate>
     <div class="box-h"><h2 id="sp-tit">Nuova spesa</h2><button class="tondo" type="button" data-chiudi aria-label="Chiudi">✕</button></div>
@@ -445,7 +474,8 @@
       "fisse":[{"id","desc","cat","cent","nota"}]  (spese fisse: il modello uguale per ogni serata),
       "check":[{"id","testo","quando":"prima"|"giorno"|"dopo"}]  (checklist: il modello uguale per ogni serata; serate[].fatti/tolte/extra),
       "spese":[{"id","data":"AAAA-MM-GG","cent","desc","cat","serata":id della serata o "" (spese generali),"nota","pagata",
-                "chi":"Giordano"|"David"|"" (chi l'ha anticipata),"ripresa":true quando a fine serata ha ripreso i soldi,"tipo":"fissa"|"variabile","fissa":id della spesa fissa da cui viene}]}
+                "chi":"Giordano"|"David"|"" (chi l'ha anticipata),"ripresa":true quando a fine serata ha ripreso i soldi,"tipo":"fissa"|"variabile","fissa":id della spesa fissa da cui viene}],
+      "incassi":[{"id","serata":id,"cent","metodo":"pos"|"cash","cat","nota"}]}
      Zona Calda è un'organizzazione, non un locale: niente tavoli; tutto è diviso per serata (ogni spesa ha la sua serata,
      o va nelle spese generali), con i riepiloghi per serata e per categoria. Le spese non entrano nei totali dei tavoli. */
   const COL = "locali", VOCE = "locali";
@@ -456,7 +486,7 @@
     { id: "grottaaurelia", nome: "Grotta Aurelia", perc: 15, logo: "loghi/grottaaurelia.png" },
     { id: "sunbay", nome: "Sunbay", perc: 15, logo: null },
   ];
-  let TAVOLI = [], SPESE = [], SERATE = [], FISSE = [];
+  let TAVOLI = [], SPESE = [], SERATE = [], FISSE = [], INCASSI = [];
   /* Checklist della serata: un modello uguale per tutte le serate (CHECK, modificabile dalla sezione "Checklist") più le voci
      aggiunte solo in una serata (serata.extra); le spunte stanno nella serata (serata.fatti), le voci del modello tolte solo
      da una serata in serata.tolte. Il modello di partenza segue il lavoro del sito (inviti, luogo, riserve, porta…). */
@@ -554,6 +584,8 @@
     SPESE = (d.spese || []).filter((x) => x && x.id && /^\d{4}-\d{2}-\d{2}$/.test(x.data) && Number.isInteger(x.cent) && x.cent > 0)
       .map((x) => ({ id: x.id, data: x.data, cent: x.cent, desc: String(x.desc || ""), cat: String(x.cat || "Altro"), serata: String(x.serata || ""), nota: String(x.nota || ""), pagata: !!x.pagata, chi: ZC_SOCI.includes(x.chi) ? x.chi : "", ripresa: ZC_SOCI.includes(x.chi) && !!x.ripresa,
         tipo: x.tipo === "fissa" ? "fissa" : "variabile", fissa: x.tipo === "fissa" && x.fissa ? String(x.fissa) : "", evento: x.evento ? String(x.evento) : "" }));
+    INCASSI = (d.incassi || []).filter((x) => x && x.id && x.serata && Number.isInteger(x.cent) && x.cent > 0)
+      .map((x) => ({ id: String(x.id), serata: String(x.serata), cent: x.cent, metodo: x.metodo === "pos" ? "pos" : "cash", cat: String(x.cat || "Altro").slice(0, 40), nota: String(x.nota || "").slice(0, 120) }));
     FISSE = (d.fisse || []).filter((x) => x && x.id && Number.isInteger(x.cent) && x.cent > 0)
       .map((x) => ({ id: x.id, desc: String(x.desc || ""), cat: String(x.cat || "Altro"), cent: x.cent, nota: String(x.nota || "") }));
     sistemaSerate();
@@ -582,10 +614,11 @@
     fisse: FISSE,
     ...(CHECK ? { check: CHECK } : {}),
     spese: SPESE,
+    incassi: INCASSI,
   });
   // salva; se non va, si torna allo stato di prima
   async function salva(cambia) {
-    const prima = { tav: JSON.stringify(TAVOLI), loc: JSON.stringify(VENUES), sp: JSON.stringify(SPESE), se: JSON.stringify(SERATE), fi: JSON.stringify(FISSE), ck: JSON.stringify(CHECK) };
+    const prima = { tav: JSON.stringify(TAVOLI), loc: JSON.stringify(VENUES), sp: JSON.stringify(SPESE), se: JSON.stringify(SERATE), fi: JSON.stringify(FISSE), ck: JSON.stringify(CHECK), inc: JSON.stringify(INCASSI) };
     cambia();
     const txt = testo();
     try {
@@ -594,7 +627,7 @@
       if (fin !== txt) { applica(fin); Cassaforte.adottato(COL, VOCE); }
       avviso("");
     } catch (e) {
-      TAVOLI = JSON.parse(prima.tav); SPESE = JSON.parse(prima.sp); SERATE = JSON.parse(prima.se); FISSE = JSON.parse(prima.fi); CHECK = JSON.parse(prima.ck);
+      TAVOLI = JSON.parse(prima.tav); SPESE = JSON.parse(prima.sp); SERATE = JSON.parse(prima.se); FISSE = JSON.parse(prima.fi); CHECK = JSON.parse(prima.ck); INCASSI = JSON.parse(prima.inc);
       JSON.parse(prima.loc).forEach((x, i) => Object.assign(VENUES[i], x));
       throw e;
     } finally {
@@ -796,6 +829,11 @@
     return fut[0] || ordinate()[0] || null;
   }
   const speseDi = (id) => SPESE.filter((x) => (id === "generali" ? !x.serata : x.serata === id));
+  // incassi di una serata (POS o Cash)
+  const incassiDi = (id) => INCASSI.filter((x) => x.serata === id);
+  const posDi = (l) => l.filter((x) => x.metodo === "pos"), cashDi = (l) => l.filter((x) => x.metodo !== "pos");
+  const INC_BASE = ["Ingressi", "Bar", "Tavoli", "Prevendite", "Guardaroba", "Altro"];
+  const segno = (c) => (c < 0 ? "− " : "") + soldi(Math.abs(c));
   const fisseDi = (l) => l.filter((x) => x.tipo === "fissa"), variabiliDi = (l) => l.filter((x) => x.tipo !== "fissa");
   const centDi = (l) => somma(l, (x) => x.cent);
   // le spese fisse del modello che in una serata non ci sono ancora
@@ -822,6 +860,7 @@
     return [...m].map(([k, xs]) => [k, somma(xs, (x) => x.cent), xs.length]).sort((a, b) => b[1] - a[1]);
   }
   const nSpese = (n) => n + (n === 1 ? " spesa" : " spese");
+  const nIncassi = (n) => n + (n === 1 ? " incasso" : " incassi");
   // spese anticipate: chi le ha pagate di tasca sua; "ripresa" = a fine serata ha già preso i soldi dall'incasso
   const anticipate = (l, n) => l.filter((x) => x.chi === n);
   const daPrendere = (l, n) => anticipate(l, n).filter((x) => !x.ripresa);
@@ -831,10 +870,17 @@
     return tile("Da prendere · " + n, tag, soldi(centDi(resto)), !tutte.length ? "Niente anticipato" : resto.length ? "anticipati " + soldi(centDi(tutte)) + (preso ? " · già pagati " + soldi(preso) : "") : "Tutto pagato ✓ · aveva anticipato " + soldi(centDi(tutte)));
   });
   // i conti: per ognuno anticipato, già pagato, da prendere; con il pulsante per segnare pagato tutto
-  function conti(titolo, l, conPulsanti) {
+  function conti(titolo, l, conPulsanti, inc) {
     const b = el("div", "riep conti"); b.appendChild(el("h3", "", titolo));
     const chi = ZC_SOCI.filter((n) => anticipate(l, n).length);
-    if (!chi.length) { b.appendChild(el("div", "nulla", "Nessuna spesa anticipata. Quando segni una spesa scegli chi l'ha anticipata (Giordano o David).")); return b; }
+    // con gli incassi: quanto cash c'è e quanto ne resta dopo aver ridato gli anticipi
+    const cassa = () => { if (!inc || !inc.length) return;
+      const cash = centDi(cashDi(inc)), ridare = centDi(l.filter((x) => ZC_SOCI.includes(x.chi) && !x.ripresa));
+      const t1 = el("div", "ctot sub"); t1.appendChild(el("span", "", "Cash della serata")); t1.appendChild(el("b", "mono", soldi(cash))); b.appendChild(t1);
+      const t2 = el("div", "ctot"); t2.appendChild(el("span", "", ridare ? "Cash che resta dopo gli anticipi" : "Cash in cassa")); t2.appendChild(el("b", "mono", segno(cash - ridare))); b.appendChild(t2);
+      if (cash < ridare) b.appendChild(el("div", "nulla", "Il cash non basta per ridare tutti gli anticipi: mancano " + soldi(ridare - cash) + "."));
+    };
+    if (!chi.length) { b.appendChild(el("div", "nulla", "Nessuna spesa anticipata. Quando segni una spesa scegli chi l'ha anticipata (Giordano o David).")); cassa(); return b; }
     chi.forEach((n) => {
       const tutte = anticipate(l, n), resto = daPrendere(l, n), r = el("div", "cr"), sp = el("span", "", n);
       sp.appendChild(el("small", "", "anticipato " + soldi(centDi(tutte)) + " · già pagato " + soldi(centDi(tutte) - centDi(resto))));
@@ -849,6 +895,7 @@
     });
     const t = el("div", "ctot"); t.appendChild(el("span", "", "Da prendere dall'incasso"));
     t.appendChild(el("b", "mono", soldi(centDi(l.filter((x) => ZC_SOCI.includes(x.chi) && !x.ripresa))))); b.appendChild(t);
+    cassa();
     return b;
   }
   function disegnaSito() {
@@ -892,14 +939,28 @@
     r.appendChild(ap);
     return r;
   }
+  function rigaIncasso(x) {
+    const r = el("div", "tav spesa");
+    r.appendChild(el("span", "ic", sigla(x.cat || "Altro")));
+    const tt = el("div", "t"); tt.appendChild(el("div", "", x.cat || "Incasso")); if (x.nota) tt.appendChild(el("small", "", x.nota)); r.appendChild(tt);
+    const gb = el("div", "g"); gb.appendChild(el("b", "mono", soldi(x.cent))); r.appendChild(gb);
+    r.appendChild(el("span", "metodo " + x.metodo, x.metodo === "pos" ? "POS" : "Cash"));
+    const ap = el("button", "apri"); ap.type = "button"; ap.setAttribute("aria-label", "Modifica incasso " + (x.cat || ""));
+    ap.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
+    ap.addEventListener("click", () => apriIncasso(x));
+    r.appendChild(ap);
+    return r;
+  }
   function disegnaOrg(v) {
     disegnaSito();
     $("org-check").hidden = true;
     if (!["tutte", "generali", "fisse", "check"].includes(zcSel) && !SERATE.some((x) => x.id === zcSel)) zcSel = "tutte";
     $("nuovo").hidden = zcSel === "check";
     { const sr = SERATE.filter((x) => x.data >= isoOggi()).sort((a, b) => a.data.localeCompare(b.data))[0];
-      $("nuovo-prossima").hidden = !(zcSel === "tutte" && sr);
-      if (sr) $("nuovo-prossima-t").textContent = "Spesa per la prossima serata · " + new Date(sr.data + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "short" }); }
+      const inSerata = SERATE.some((x) => x.id === zcSel);
+      $("nuovo-prossima").hidden = !(inSerata || (zcSel === "tutte" && sr));
+      if (inSerata) $("nuovo-prossima-t").textContent = "Aggiungi incasso";
+      else if (sr) $("nuovo-prossima-t").textContent = "Spesa per la prossima serata · " + new Date(sr.data + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "short" }); }
     $("nuovo-t").textContent = zcSel === "fisse" ? "Aggiungi spesa fissa" : zcSel === "tutte" ? "Spesa di tutte le serate" : "Aggiungi spesa";
     $("org-fisse-manca").hidden = true;
     if (zcSel === "generali" && !speseDi("generali").length) zcSel = "tutte";
@@ -923,6 +984,9 @@
         [() => apriFissa(null), "Aggiungi una spesa di tutte le serate (senza data: entra in ogni serata)"]));
       kpi.appendChild(tile("Da pagare", "Tutte le serate", soldi(somma(dap(SPESE), (x) => x.cent)), dap(SPESE).length ? nSpese(dap(SPESE).length) + " ancora da pagare" : "Tutto pagato"));
       anticipi(SPESE, "Tutte le serate").forEach((t) => kpi.appendChild(t));
+      { const it = centDi(INCASSI), sse = centDi(SPESE.filter((x) => x.serata));
+        kpi.appendChild(tile("Incassi di tutte le serate", "POS e Cash", soldi(it), INCASSI.length ? "POS " + soldi(centDi(posDi(INCASSI))) + " · Cash " + soldi(centDi(cashDi(INCASSI))) : "Nessun incasso: si segnano dentro la serata"));
+        if (INCASSI.length) kpi.appendChild(tile("Utile di tutte le serate", "Incassi − spese", segno(it - sse), "incassi " + soldi(it) + " − spese delle serate " + soldi(sse))); }
       if (sr) kpi.appendChild(tile(sr.data >= isoOggi() ? "Prossima serata" : "Ultima serata", sr.nome, soldi(somma(speseDi(sr.id), (x) => x.cent)), dataLunga(sr.data) + " · " + nSpese(speseDi(sr.id).length)));
       // confronto tra le serate e categorie di tutte le serate
       const righe = ordinate().map((x) => { const l = speseDi(x.id); return [x.nome, somma(l, (y) => y.cent), "fisse " + soldi(centDi(fisseDi(l))) + " · variabili " + soldi(centDi(variabiliDi(l)))]; });
@@ -930,7 +994,9 @@
       rb.appendChild(riepilogo("Per serata", righe.filter((r) => r[1]), tot, "Nessuna spesa ancora."));
       const sv = SPESE.filter((x) => x.serata);
       rb.appendChild(riepilogo("Fisse e variabili · tutte le serate", [["Spese fisse", centDi(fisseDi(sv)), nSpese(fisseDi(sv).length)], ["Spese variabili", centDi(variabiliDi(sv)), nSpese(variabiliDi(sv).length)]].filter((r) => r[1]), centDi(sv), "Nessuna spesa nelle serate."));
-      rb.insertBefore(conti("Conti · tutte le serate", SPESE, false), rb.firstChild);
+      rb.insertBefore(conti("Conti · tutte le serate", SPESE, false, INCASSI), rb.firstChild);
+      { const ri = ordinate().filter((x) => incassiDi(x.id).length).map((x) => { const i = incassiDi(x.id), u = centDi(i) - centDi(speseDi(x.id)); return [x.nome, centDi(i), "POS " + soldi(centDi(posDi(i))) + " · Cash " + soldi(centDi(cashDi(i))) + " · utile " + segno(u)]; });
+        if (ri.length) rb.insertBefore(riepilogo("Incassi per serata", ri, centDi(INCASSI), ""), rb.children[1] || null); }
       rb.appendChild(riepilogo("Per categoria · tutte le serate", raggruppa(SPESE, (x) => x.cat || "Altro").map(([k, c, n]) => [k, c, (tot ? Math.round(c / tot * 100) + "% · " : "") + n]), tot, "Nessuna spesa ancora."));
       $("org-tit").textContent = "Le serate";
       if (!SERATE.length) box.appendChild(el("div", "vuoto", "Nessuna serata. Premi «+ Serata» per crearne una."));
@@ -943,6 +1009,7 @@
  const ck = vociDi(x), fatte = ck.filter((z) => (x.fatti || []).includes(z.id)).length;
         c.appendChild(el("small", "", "checklist " + fatte + "/" + ck.length + (fatte === ck.length && ck.length ? " ✓" : "")));
         c.appendChild(el("small", "", dataLunga(x.data) + " · fisse " + soldi(centDi(fisseDi(l))) + " · variabili " + soldi(centDi(variabiliDi(l))) + (dap(l).length ? " · da pagare " + soldi(somma(dap(l), (y) => y.cent)) : l.length ? " · tutto pagato" : "")));
+        { const i = incassiDi(x.id); if (i.length) c.appendChild(el("small", "", "incassi " + soldi(centDi(i)) + " (POS " + soldi(centDi(posDi(i))) + " · Cash " + soldi(centDi(cashDi(i))) + ") · utile " + segno(centDi(i) - somma(l, (y) => y.cent)))); }
         c.addEventListener("click", () => { zcSel = x.id; disegna(); });
         box.appendChild(c);
       });
@@ -996,6 +1063,11 @@
     $("org-sera-h").hidden = false;
     $("org-sera-tit").textContent = se ? se.nome + " · " + dataLunga(se.data) : "Spese generali · non legate a una serata";
     $("org-sera-mod").hidden = !se;
+    const inc = se ? incassiDi(se.id) : [], itot = centDi(inc);
+    if (se) {
+      kpi.appendChild(tile("Incassi della serata", "+ Aggiungi", soldi(itot), inc.length ? "POS " + soldi(centDi(posDi(inc))) + " · Cash " + soldi(centDi(cashDi(inc))) : "Nessun incasso: tocca per aggiungerne uno", true, [() => apriIncasso(null), "Aggiungi un incasso a " + se.nome]));
+      kpi.appendChild(tile("Utile della serata", "Incassi − spese", segno(itot - tot), "incassi " + soldi(itot) + " − spese " + soldi(tot)));
+    }
     kpi.appendChild(tile(se ? "Spese della serata" : "Spese generali", "+ Aggiungi", soldi(tot), l.length ? (se ? "fisse " + soldi(centDi(fisseDi(l))) + " · variabili " + soldi(centDi(variabiliDi(l))) : nSpese(l.length)) : "Nessuna spesa: tocca per aggiungerne una", true, [() => apriSpesa(null), "Aggiungi una spesa a " + (se ? se.nome : "spese generali")]));
     if (se) {
       kpi.appendChild(tile("Spese fisse", "Questa serata", soldi(centDi(fisseDi(l))), nSpese(fisseDi(l).length)));
@@ -1004,11 +1076,21 @@
     kpi.appendChild(tile("Da pagare", se ? "Questa serata" : "Generali", soldi(somma(dap(l), (x) => x.cent)), dap(l).length ? nSpese(dap(l).length) + " ancora da pagare" : "Tutto pagato"));
     anticipi(l, se ? "Questa serata" : "Generali").forEach((t) => kpi.appendChild(t)); // quanto deve ancora prendere ognuno
     const pct = (c) => tot ? Math.round(c / tot * 100) + "%" : "";
-    rb.appendChild(conti(se ? "Conti della serata" : "Conti · spese generali", l, true));
+    rb.appendChild(conti(se ? "Conti della serata" : "Conti · spese generali", l, true, inc));
+    if (se && inc.length) {
+      rb.appendChild(riepilogo("Incassi · POS e Cash", [["POS", centDi(posDi(inc)), nIncassi(posDi(inc).length)], ["Cash", centDi(cashDi(inc)), nIncassi(cashDi(inc).length)]].filter((r) => r[1]), itot, ""));
+      rb.appendChild(riepilogo("Incassi per voce", raggruppa(inc, (x) => x.cat || "Altro").map(([k, c, n]) => [k, c, (itot ? Math.round(c / itot * 100) + "% · " : "") + nIncassi(n)]), itot, ""));
+    }
     if (se) rb.appendChild(riepilogo("Fisse e variabili", [["Spese fisse", centDi(fisseDi(l)), pct(centDi(fisseDi(l)))], ["Spese variabili", centDi(variabiliDi(l)), pct(centDi(variabiliDi(l)))]].filter((r) => r[1]), tot, "Nessuna spesa."));
     rb.appendChild(riepilogo("Per categoria", raggruppa(l, (x) => x.cat || "Altro").map(([k, c, n]) => [k, c, pct(c) + " · " + n]), tot, "Nessuna spesa da riepilogare."));
     rb.appendChild(riepilogo("Stato", [["Da pagare", somma(dap(l), (x) => x.cent), pct(somma(dap(l), (x) => x.cent))], ["Pagate", somma(l.filter((x) => x.pagata), (x) => x.cent), pct(somma(l.filter((x) => x.pagata), (x) => x.cent))]].filter((r) => r[1]), tot, "Nessuna spesa."));
-    $("org-tit").textContent = se ? "Spese della serata" : "Spese generali";
+    $("org-tit").textContent = se ? "Incassi e spese della serata" : "Spese generali";
+    if (inc.length) { // gli incassi della serata, prima delle spese
+      const h = el("div", "gruppo-h"); h.appendChild(el("h3", "", "Incassi · " + inc.length)); h.appendChild(el("span", "mono", soldi(itot))); box.appendChild(h);
+      const s = el("div", "serata");
+      inc.slice().sort((a, b) => a.metodo.localeCompare(b.metodo) || b.cent - a.cent).forEach((x) => s.appendChild(rigaIncasso(x)));
+      box.appendChild(s);
+    }
     if (!l.length) { box.appendChild(el("div", "vuoto", pronto ? "Nessuna spesa per questa serata. Premi «Aggiungi spesa» per segnarne una." : "Le spese compaiono qui dopo lo sblocco.")); return; }
     // le spese della serata in due blocchi: fisse e variabili (dentro, per data)
     [["Spese fisse", fisseDi(l)], ["Spese variabili", variabiliDi(l)]].forEach(([titolo, xs]) => {
@@ -1124,10 +1206,57 @@
   }
   // in "Tutte le serate": spesa della prossima serata (la serata è già scelta)
   $("nuovo-prossima").addEventListener("click", () => {
+    if (SERATE.some((x) => x.id === zcSel)) return apriIncasso(null); // dentro una serata: incasso
     const sr = SERATE.filter((x) => x.data >= isoOggi()).sort((a, b) => a.data.localeCompare(b.data))[0]; if (!sr) return;
     apriSpesa(null, sr.id);
   });
   $("nuovo").addEventListener("click", () => ((trova(corrente) || {}).org ? (zcSel === "fisse" || zcSel === "tutte" ? apriFissa(null) : apriSpesa(null)) : apriTavolo(null)));
+
+  // aggiungi o modifica un incasso di una serata (POS o Cash)
+  let incassoMod = null;
+  const metodoScelto = () => ($("i-metodo").querySelector('[aria-pressed="true"]') || {}).dataset?.m || "cash";
+  const scegliMetodo = (m) => $("i-metodo").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === m)));
+  $("i-metodo").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => scegliMetodo(b.dataset.m)));
+  function apriIncasso(x) {
+    incassoMod = x || null;
+    const sel = x ? x.serata : SERATE.some((z) => z.id === zcSel) ? zcSel : ((serataInVista() || {}).id || "");
+    const d = $("i-serata"); d.innerHTML = "";
+    ordinate().forEach((z) => { const o = el("option", "", z.nome); o.value = z.id; d.appendChild(o); });
+    d.value = sel;
+    $("i-importo").value = x ? (x.cent / 100).toFixed(2).replace(".", ",").replace(",00", "") : "";
+    $("i-cat").value = x ? x.cat : "";
+    $("i-nota").value = x ? x.nota : "";
+    scegliMetodo(x ? x.metodo : "cash");
+    opzioni("l-icat", INC_BASE.concat(INCASSI.map((z) => z.cat)));
+    $("in-tit").textContent = x ? "Modifica incasso" : "Nuovo incasso";
+    $("i-elimina").hidden = !x;
+    $("i-err").textContent = "";
+    $("dlg-incasso").showModal();
+    setTimeout(() => $("i-importo").focus(), 30);
+  }
+  $("form-incasso").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const cent = leggiEuro($("i-importo").value), err = $("i-err");
+    if (!cent || cent <= 0) { err.textContent = "Scrivi l'importo, per esempio 800 o 1.200,50."; return; }
+    if (!SERATE.some((z) => z.id === $("i-serata").value)) { err.textContent = "Scegli la serata (creala prima con «+ Serata»)."; return; }
+    let cat = $("i-cat").value.trim().replace(/\s+/g, " ").slice(0, 40) || "Altro";
+    const gia = INC_BASE.concat(INCASSI.map((z) => z.cat)).find((c) => c.toLowerCase() === cat.toLowerCase()); if (gia) cat = gia;
+    const dati = { serata: $("i-serata").value, cent, metodo: metodoScelto(), cat, nota: $("i-nota").value.trim().replace(/\s+/g, " ").slice(0, 120) };
+    const b = $("i-salva"); b.disabled = true; b.textContent = "Salvo…"; err.textContent = "";
+    try {
+      const id = incassoMod ? incassoMod.id : nuovoId();
+      await salva(() => { if (incassoMod) Object.assign(INCASSI.find((z) => z.id === id) || {}, dati); else INCASSI.push({ id, ...dati }); });
+      zcSel = dati.serata; disegna();
+      $("dlg-incasso").close();
+    } catch (x) { err.textContent = msgErrore(x); }
+    finally { b.disabled = false; b.textContent = "Salva"; }
+  });
+  $("i-elimina").addEventListener("click", async () => {
+    if (!incassoMod || !confirm("Eliminare questo incasso?")) return;
+    const id = incassoMod.id;
+    try { await salva(() => { INCASSI = INCASSI.filter((z) => z.id !== id); }); $("dlg-incasso").close(); }
+    catch (x) { $("i-err").textContent = msgErrore(x); }
+  });
 
   // aggiungi o modifica una spesa di Zona Calda
   let spesaMod = null;
@@ -1280,10 +1409,10 @@
   });
   $("se-elimina").addEventListener("click", async () => {
     if (!serataMod) return;
-    const id = serataMod.id, n = SPESE.filter((x) => x.serata === id).length;
-    if (!confirm("Eliminare la serata «" + serataMod.nome + "»?" + (n ? "\n\nLe sue " + nSpese(n) + " non si cancellano: passano alle spese generali." : ""))) return;
+    const id = serataMod.id, n = SPESE.filter((x) => x.serata === id).length, ni = incassiDi(id).length;
+    if (!confirm("Eliminare la serata «" + serataMod.nome + "»?" + (n ? "\n\nLe sue " + nSpese(n) + " non si cancellano: passano alle spese generali." : "") + (ni ? "\n\nI suoi " + nIncassi(ni) + " si cancellano." : ""))) return;
     try {
-      await salva(() => { SERATE = SERATE.filter((x) => x.id !== id); SPESE.forEach((x) => { if (x.serata === id) x.serata = ""; }); });
+      await salva(() => { SERATE = SERATE.filter((x) => x.id !== id); SPESE.forEach((x) => { if (x.serata === id) x.serata = ""; }); INCASSI = INCASSI.filter((x) => x.serata !== id); });
       zcSel = "tutte"; disegna(); $("dlg-serata").close();
     } catch (x) { $("se-err").textContent = msgErrore(x); }
   });
