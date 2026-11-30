@@ -555,6 +555,7 @@ html.incorporata .card,html.incorporata .seg,html.incorporata .mx-wrap,html.inco
   <button data-t="carte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 9.5h19"/><circle cx="16.5" cy="15" r="1.2"/><circle cx="18.8" cy="15" r="1.2"/></svg>Carte</button>
   <button data-t="abbo" class="wide-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15"/><path d="M4 20v-5h5"/></svg>Abbonamenti</button>
   <button data-t="inv" class="wide-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Investimenti</button>
+  <button data-t="tasse" class="wide-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h7M9 16h5"/></svg>Tasse</button>
   <button data-t="altro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>Altro</button>
 </nav>
 
@@ -1237,13 +1238,13 @@ WIDE.addEventListener('change', ()=>showTab(ui.tab==='altro' && SUB.includes(ui.
 /* ============ NAV / PERIODO ============ */
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.t));
 Moto.pillola($('nav')); // l'evidenziazione della scheda scivola da una voce all'altra
-const SUB = ['rate','carte','abbo','inv'];      // sezioni disegnate nella vista di Altro
-const IN_ALTRO = ['mx','abbo','inv','trading'];   // su telefono stanno dentro Altro (Mensile ha la sua vista)
+const SUB = ['rate','carte','abbo','inv','tasse'];      // sezioni disegnate nella vista di Altro
+const IN_ALTRO = ['mx','abbo','inv','tasse','trading'];   // su telefono stanno dentro Altro (Mensile ha la sua vista)
 function showTab(t){
   const wide = WIDE.matches;
   if(SUB.includes(t)) ui.altro = t;
   if(!wide){
-    if(t==='abbo' || t==='inv') t = 'altro';
+    if(t==='abbo' || t==='inv' || t==='tasse') t = 'altro';
     else if(t==='altro'){ if((ui.altroTel||'mx')==='mx') t = 'mx'; else ui.altro = ui.altroTel; } // riapre l'ultima voce usata
     if(t==='mx' || t==='altro') ui.altroTel = t==='mx' ? 'mx' : ui.altro;
   } else if(t==='altro') ui.altro = 'trading';
@@ -1253,8 +1254,8 @@ function showTab(t){
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+(SUB.includes(t)?'altro':t)));
   $('fab').classList.toggle('on', t==='home'||t==='mov'||t==='mx');
   $('chips').style.display = (t==='home'||t==='mov') ? 'flex' : 'none';
-  $('mast-title').textContent = {home:'Bilancio',mov:'Movimenti',mx:'Mensile',pat:'Patrimonio',rate:'Rate',carte:'Carte di credito',abbo:'Abbonamenti',inv:'Investimenti',altro:'Altro'}[t];
-  $('period-bar').style.display = (t==='pat' || SUB.includes(t)) ? 'none' : 'block';
+  $('mast-title').textContent = {home:'Bilancio',mov:'Movimenti',mx:'Mensile',pat:'Patrimonio',rate:'Rate',carte:'Carte di credito',abbo:'Abbonamenti',inv:'Investimenti',tasse:'Tasse e imposte',altro:'Altro'}[t];
+  $('period-bar').style.display = (t==='pat' || SUB.includes(t) || (t==='altro' && ui.altro==='tasse')) ? 'none' : 'block'; // Tasse ha i suoi anni
   render(); window.scrollTo(0,0);
   Moto.entra(document.querySelector('.view.on'));
   Moto.largo(t === 'mx', t === 'mx' ? larghezzaMensile() : 0); // il Mensile ha tante colonne: sugli schermi larghi la scheda si allarga quanto serve
@@ -1281,7 +1282,7 @@ function renderChips(){
 /* ============ RENDER ============ */
 function render(){
   renderChips();
-  ({home:renderHome, mov:renderMov, mx:renderMx, pat:renderPat, altro:renderAltro, rate:renderAltro, carte:renderAltro, abbo:renderAltro, inv:renderAltro})[ui.tab]();
+  ({home:renderHome, mov:renderMov, mx:renderMx, pat:renderPat, altro:renderAltro, rate:renderAltro, carte:renderAltro, abbo:renderAltro, inv:renderAltro, tasse:renderAltro})[ui.tab]();
 }
 
 /* ---- Panoramica ---- */
@@ -1433,7 +1434,7 @@ function renderMovList(){
 /* ---- Mensile (come la tabella Contabilità di Numbers) ---- */
 // su telefono Altro raccoglie Mensile, Abbonamenti, Investimenti e Trading
 function altroSeg(cur){
-  return `<div class="seg" style="margin-bottom:14px">${[['mx','Mensile'],['abbo','Abbon.'],['inv','Invest.'],['trading','Trading']].map(([v,l])=>
+  return `<div class="seg" style="margin-bottom:14px">${[['mx','Mensile'],['abbo','Abbon.'],['inv','Invest.'],['tasse','Tasse'],['trading','Trading']].map(([v,l])=>
     `<button class="${cur===v?'on':''}" onclick="${v==='mx' ? "showTab('mx')" : `ui.altro='${v}';ui.altroTel='${v}';showTab('altro')`}">${l}</button>`).join('')}</div>`;
 }
 // su schermo largo la tabella del Mensile è alta quanto lo spazio che resta sotto i comandi: finisce dentro la scheda,
@@ -1968,6 +1969,8 @@ function renderAltro(){
     body = renderCarte();
   } else if(ui.altro==='inv'){
     body = renderInv();
+  } else if(ui.altro==='tasse'){
+    body = renderTasse();
   } else {
     const m = ui.plMonth; const list = S.trading.filter(t=>+t.d.slice(0,4)===ui.year && +t.d.slice(5,7)-1===m).sort((a,b)=>a.d.localeCompare(b.d));
     const tot = sum(list.map(t=>t.v)); const mx = Math.max(1,...list.map(t=>Math.abs(t.v)));
@@ -2291,6 +2294,72 @@ function srvIcon(n, size=36){
 }
 
 /* ---- Abbonamenti: pagina ---- */
+/* ---- Tasse e imposte: versamenti (F24, saldo e acconti) con il riepilogo annuale ----
+   Ogni versamento è un'uscita normale nei movimenti: cat 'Tasse e imposte', sub = imposta (IRPEF, INPS…),
+   det = versamento (Saldo, 1° acconto…), imp = anno d'imposta a cui si riferisce. Muove il conto come le altre spese.
+   Entrano nel riepilogo anche le uscite già segnate con una categoria "Tasse…" / "Imposte…" / "F24". */
+const CAT_TASSE = 'Tasse e imposte';
+const IMPOSTE = ['IRPEF','Imposta sostitutiva (forfettario)','Contributi INPS','Addizionale regionale','Addizionale comunale','Cedolare secca','IMU','TARI','IVA','Bollo','Altro F24'];
+const VERSAMENTI = ['Saldo','1° acconto','2° acconto','Acconto unico','Saldo + 1° acconto','Rata','Ravvedimento','Altro'];
+const isTassa = t => t.t==='u' && (t.imp!=null || t.cat===CAT_TASSE || /^(tasse|imposte|f24)/i.test(t.cat||''));
+const tasse = () => S.tx.filter(isTassa);
+const isAcconto = t => /acconto/i.test(t.det||'') && !/saldo/i.test(t.det||'');
+// anno d'imposta proposto: gli acconti valgono per l'anno in cui si pagano, il saldo per l'anno prima
+const annoProposto = (d, det) => /acconto/i.test(det||'') && !/saldo/i.test(det||'') ? +d.slice(0,4) : +d.slice(0,4)-1;
+function renderTasse(){
+  const anni = [...new Set([now.getFullYear(), ...tasse().map(txYear)])].sort((a,b)=>b-a);
+  if(!anni.includes(ui.tasseAnno)) ui.tasseAnno = now.getFullYear();
+  const y = ui.tasseAnno, l = tasse().filter(t=>txYear(t)===y).sort((a,b)=>b.d.localeCompare(a.d)), tot = sum(l.map(t=>t.amt));
+  const acc = l.filter(isAcconto), barre = (righe, t) => { const mx = Math.max(1,...righe.map(r=>r[1])); return righe.map(([k,v,n])=>`<div class="tx" style="cursor:default;display:block">
+      <div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(k)}</b><b class="mono">${eur(v)}</b></div>
+      ${n?`<small class="note" style="display:block;margin:2px 0 4px">${n}</small>`:''}<div style="height:6px;border-radius:99px;background:var(--panel2);overflow:hidden;margin-top:4px"><div style="height:100%;width:${Math.max(2,v/mx*100)}%;background:var(--pos);border-radius:99px"></div></div></div>`).join(''); };
+  const per = (f) => { const m = new Map(); l.forEach(t=>{ const k=f(t); const x=m.get(k)||[0,0]; x[0]+=t.amt; x[1]++; m.set(k,x); }); return [...m].map(([k,[v,n]])=>[k, round2(v), n+(n===1?' versamento':' versamenti')]).sort((a,b)=>b[1]-a[1]); };
+  const perImposta = per(t=>t.sub || t.cat);
+  const perAnnoImp = per(t=>t.imp!=null ? 'Anno d\'imposta '+t.imp : 'Anno d\'imposta non indicato').sort((a,b)=>(/\d/.test(b[0])?+b[0].slice(-4):0) - (/\d/.test(a[0])?+a[0].slice(-4):0));
+  return `<button class="btn" style="margin-bottom:12px" onclick="openTassa()">+ Versamento (F24, acconto, saldo…)</button>
+    <div class="chips" style="margin:0 0 12px">${anni.map(a=>`<button class="chip ${a===y?'on':''}" onclick="ui.tasseAnno=${a};render()">${a}</button>`).join('')}</div>
+    <div class="grid2"><div class="card kpi"><small>Versato nel ${y}</small><b class="mono">${eur(tot)}</b></div>
+      <div class="card kpi"><small>Di cui acconti</small><b class="mono">${eur(sum(acc.map(t=>t.amt)))}</b></div></div>
+    <div class="note" style="margin:10px 2px 0">${l.length ? `${l.length} ${l.length===1?'versamento':'versamenti'} · saldi e altro ${eur(round2(tot-sum(acc.map(t=>t.amt))))}` : 'Nessun versamento in questo anno.'}</div>
+    ${l.length?`<h2 class="sec">Per imposta · ${y}</h2>${barre(perImposta)}
+    <h2 class="sec">Per anno d'imposta</h2>${barre(perAnnoImp)}
+    <h2 class="sec">Versamenti · ${y}</h2>${l.map(t=>`<div class="tx" onclick="openTassa('${t.id}')"><div class="dot" style="background:var(--panel2)">€</div>
+      <div class="mid"><b>${esc([t.sub||t.cat, t.det].filter(Boolean).join(' · '))}</b><small>${esc([fmtD(t.d), t.imp!=null?'anno d\'imposta '+t.imp:'', pagLabel(t), t.note].filter(Boolean).join(' · '))}</small></div>
+      <b class="mono">-${eur(t.amt)}</b></div>`).join('')}`:''}
+    <p class="note" style="margin-top:12px">Ogni versamento è anche un'uscita nei Movimenti (categoria ${CAT_TASSE}) ed esce dal conto scelto. Contano anche le uscite che avevi già segnato con una categoria Tasse, Imposte o F24.</p>`;
+}
+function openTassa(id){
+  const t = id ? S.tx.find(x=>x.id===id) : {d:today(), amt:'', sub:'IRPEF', det:'Saldo', imp:null, note:'', ...pagParse(ui.lastPag||'')};
+  const imp = t.imp!=null ? t.imp : annoProposto(t.d, t.det);
+  sheet(`<h3>${id?'Versamento':'Nuovo versamento'}</h3>
+    <div class="f"><input id="tx-a" class="amt" inputmode="decimal" placeholder="0,00 €" value="${t.amt===''?'':String(t.amt).replace('.',',')}"></div>
+    <div class="grid2">
+      <div class="f"><label>Data</label><input type="date" id="tx-d" value="${t.d}" oninput="tassaAnno()"></div>
+      <div class="f"><label>Imposta</label><input id="tx-s" list="tx-sl" value="${esc(t.sub||'')}" placeholder="es. IRPEF"><datalist id="tx-sl">${IMPOSTE.map(x=>`<option>${esc(x)}`).join('')}</datalist></div>
+      <div class="f"><label>Versamento</label><input id="tx-v" list="tx-vl" value="${esc(t.det||'')}" placeholder="es. 1° acconto" oninput="tassaAnno()"><datalist id="tx-vl">${VERSAMENTI.map(x=>`<option>${esc(x)}`).join('')}</datalist></div>
+      <div class="f"><label>Anno d'imposta</label><input id="tx-i" inputmode="numeric" value="${imp}" oninput="this.dataset.t=1" ${t.imp!=null?'data-t="1"':''}></div>
+    </div>
+    <div class="f"><label>Pagato con</label><select id="tx-k">${pagOptions(id ? pagValue(t) : (ui.lastPag||''))}</select></div>
+    <div class="f"><label>Nota</label><input id="tx-n" value="${esc(t.note||'')}" placeholder="es. F24 Unico 2026, codice tributo 4033"></div>
+    <p class="note" style="margin:-4px 0 12px">Gli acconti valgono per l'anno in cui li paghi, il saldo per l'anno prima: l'anno d'imposta si propone da solo, puoi cambiarlo.</p>
+    <button class="btn" onclick="saveTassa('${id||''}')">Salva</button>
+    ${id?`<button class="btn danger" style="margin-top:8px" onclick="delTx('${id}')">Elimina</button>`:''}
+    <button class="btn ghost" style="margin-top:8px" onclick="closeSheet()">Annulla</button>`);
+  if(!id) setTimeout(()=>$('tx-a').focus(),120);
+}
+function tassaAnno(){ const i = $('tx-i'); if(i && !i.dataset.t && $('tx-d').value) i.value = annoProposto($('tx-d').value, $('tx-v').value); }
+function saveTassa(id){
+  const amt = round2(num($('tx-a').value)), d = $('tx-d').value, imp = parseInt($('tx-i').value);
+  if(!amt) return toast('Inserisci l\'importo'); if(!d) return toast('Inserisci la data');
+  if(!(imp>=1990 && imp<=2100)) return toast('Anno d\'imposta non valido');
+  const o = {t:'u', d, amt, cat:CAT_TASSE, sub:$('tx-s').value.trim()||'Altro F24', det:$('tx-v').value.trim(), note:$('tx-n').value.trim(), imp, ...pagParse($('tx-k').value)};
+  if(!o.det) delete o.det;
+  const old = id && S.tx.find(x=>x.id===id);
+  if(old){ applyPag(old,-1); Object.assign(old,o); if(!o.det) delete old.det; applyPag(old); }
+  else { const t = {id:uid(), ...o}; S.tx.push(t); applyPag(t); }
+  ui.lastPag = $('tx-k').value; ui.tasseAnno = +d.slice(0,4);
+  save(); closeSheet(); render(); toast('Versamento salvato');
+}
 function renderAbbo(){
   const att = abbo().filter(a=>a.attivo!==false).sort((a,b)=>(a.next||'9').localeCompare(b.next||'9')), sosp = abbo().filter(a=>a.attivo===false);
   const giorni = d => Math.round((new Date(d+'T12:00') - new Date(today()+'T12:00'))/864e5);
@@ -2568,6 +2637,7 @@ function openTx(id, carta, pre){
   if(t.t==='r') return openPagRata(t);
   if(t.lav) return openDaLavoro(t);
   if(t.t==='rb') return openRimb(t.gid, t.id);
+  if(t.imp!=null && id) return openTassa(id); // versamento di tasse: si apre il suo modulo
   const rp = t.rata ? S.rate.find(r=>r.id===t.rata) : null, lock = rp && rp.done>0;
   const rateOk = !t.rid && !t.pf && !t.abid; // movimenti nati da rate, PagoFlex o abbonamenti non si rateizzano
   const dec = x => x ? String(x).replace('.',',') : '';
