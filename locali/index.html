@@ -594,7 +594,7 @@
       fatti: ids(x.fatti), tolte: ids(x.tolte), extra: voci(x.extra) }));
     CHECK = Array.isArray(d.check) ? voci(d.check) : null;
     SPESE = (d.spese || []).filter((x) => x && x.id && /^\d{4}-\d{2}-\d{2}$/.test(x.data) && Number.isInteger(x.cent) && x.cent > 0)
-      .map((x) => ({ id: x.id, data: x.data, cent: x.cent, desc: String(x.desc || ""), cat: String(x.cat || "Altro"), serata: String(x.serata || ""), nota: String(x.nota || ""), pagata: !!x.pagata, chi: ZC_SOCI.includes(x.chi) ? x.chi : "", ripresa: ZC_SOCI.includes(x.chi) && !!x.ripresa, come: x.pagata && !ZC_SOCI.includes(x.chi) && ["bonifico", "contanti"].includes(x.come) ? x.come : "",
+      .map((x) => ({ id: x.id, data: x.data, cent: x.cent, desc: String(x.desc || ""), cat: String(x.cat || "Altro"), serata: String(x.serata || ""), nota: String(x.nota || ""), pagata: !!x.pagata, chi: ZC_SOCI.includes(x.chi) ? x.chi : "", ripresa: ZC_SOCI.includes(x.chi) && !!x.ripresa, come: (x.pagata || ZC_SOCI.includes(x.chi)) && ["bonifico", "contanti"].includes(x.come) ? x.come : "",
         tipo: x.tipo === "fissa" ? "fissa" : "variabile", fissa: x.tipo === "fissa" && x.fissa ? String(x.fissa) : "", evento: x.evento ? String(x.evento) : "" }));
     INCASSI = (d.incassi || []).filter((x) => x && x.id && x.serata && Number.isInteger(x.cent) && x.cent > 0)
       .map((x) => ({ id: String(x.id), serata: String(x.serata), cent: x.cent, metodo: x.metodo === "pos" ? "pos" : "cash", cat: String(x.cat || "Altro").slice(0, 40), nota: String(x.nota || "").slice(0, 120) }));
@@ -935,7 +935,7 @@
     r.appendChild(el("span", "ic", sigla(x.cat || "Altro")));
     const tt = el("div", "t");
     tt.appendChild(el("div", "", x.desc || x.cat || "Spesa"));
-    tt.appendChild(el("small", "", [x.cat, new Date(x.data + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "short" }), x.chi ? "anticipata da " + x.chi : x.pagata && x.come ? "pagata con " + x.come : "", x.nota].filter(Boolean).join(" · ")));
+    tt.appendChild(el("small", "", [x.cat, new Date(x.data + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "short" }), x.chi ? "anticipata da " + x.chi + (x.come ? " con " + x.come : "") : x.pagata && x.come ? "pagata con " + x.come : "", x.nota].filter(Boolean).join(" · ")));
     r.appendChild(tt);
     const gb = el("div", "g"); gb.appendChild(el("b", "mono", soldi(x.cent))); r.appendChild(gb);
     // anticipata da qualcuno: "Anticipata" finché a fine serata non riprende i soldi, poi "Pagata"
@@ -945,8 +945,9 @@
     st.setAttribute("aria-label", nome + ": " + (ant ? (ok ? "segna di nuovo da restituire a " : "segna pagata (soldi ripresi) a ") + x.chi : "cambia lo stato") + " · " + (x.desc || "questa spesa"));
     st.addEventListener("click", () => {
       // da pagare → si sceglie come: bonifico o contanti
-      if (!x.chi && !x.pagata) return apriPaga(x);
-      salva(() => { const y = SPESE.find((z) => z.id === x.id); if (!y) return; if (y.chi) { y.ripresa = !y.ripresa; y.pagata = true; } else { y.pagata = false; y.come = ""; } }).catch((e) => avviso(msgErrore(e)));
+      // vale per tutte le spese: da pagare o anticipata → si sceglie come (bonifico o contanti) e diventa pagata
+      if (x.chi ? !x.ripresa : !x.pagata) return apriPaga(x);
+      salva(() => { const y = SPESE.find((z) => z.id === x.id); if (!y) return; if (y.chi) { y.ripresa = false; y.pagata = true; } else { y.pagata = false; y.come = ""; } }).catch((e) => avviso(msgErrore(e)));
     });
     r.appendChild(st);
     const ap = el("button", "apri"); ap.type = "button"; ap.setAttribute("aria-label", "Modifica " + (x.desc || "spesa"));
@@ -959,14 +960,15 @@
   let pagaSpesa = null;
   function apriPaga(x) {
     pagaSpesa = x;
-    $("pg-cosa").textContent = (x.desc || x.cat || "Spesa") + " · " + soldi(x.cent);
+    $("pg-cosa").textContent = (x.desc || x.cat || "Spesa") + " · " + soldi(x.cent) + (x.chi ? " · anticipata da " + x.chi : "");
+    $("dlg-paga").querySelectorAll("[data-come]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.come === x.come)));
     $("pg-err").textContent = "";
     $("dlg-paga").showModal();
   }
   $("dlg-paga").querySelectorAll("[data-come]").forEach((b) => b.addEventListener("click", async () => {
     if (!pagaSpesa) return;
     const id = pagaSpesa.id, come = b.dataset.come;
-    try { await salva(() => { const y = SPESE.find((z) => z.id === id); if (y) { y.pagata = true; y.come = come; } }); $("dlg-paga").close(); }
+    try { await salva(() => { const y = SPESE.find((z) => z.id === id); if (y) { y.pagata = true; y.come = come; if (y.chi) y.ripresa = true; } }); $("dlg-paga").close(); }
     catch (e) { $("pg-err").textContent = msgErrore(e); }
   }));
   function rigaIncasso(x) {
@@ -1114,8 +1116,8 @@
     if (se) rb.appendChild(riepilogo("Fisse e variabili", [["Spese fisse", centDi(fisseDi(l)), pct(centDi(fisseDi(l)))], ["Spese variabili", centDi(variabiliDi(l)), pct(centDi(variabiliDi(l)))]].filter((r) => r[1]), tot, "Nessuna spesa."));
     rb.appendChild(riepilogo("Per categoria", raggruppa(l, (x) => x.cat || "Altro").map(([k, c, n]) => [k, c, pct(c) + " · " + n]), tot, "Nessuna spesa da riepilogare."));
     { const pg = l.filter((x) => x.pagata), riga = (n, xs) => [n, centDi(xs), pct(centDi(xs)) + " · " + nSpese(xs.length)];
-      rb.appendChild(riepilogo("Stato", [riga("Da pagare", dap(l)), riga("Pagate con bonifico", pg.filter((x) => !x.chi && x.come === "bonifico")), riga("Pagate in contanti", pg.filter((x) => !x.chi && x.come === "contanti")),
-        riga("Anticipate (Giordano o David)", pg.filter((x) => x.chi)), riga("Pagate, come non indicato", pg.filter((x) => !x.chi && !x.come))].filter((r) => r[1]), tot, "Nessuna spesa.")); }
+      rb.appendChild(riepilogo("Stato", [riga("Da pagare", dap(l)), riga("Pagate con bonifico", pg.filter((x) => x.come === "bonifico")), riga("Pagate in contanti", pg.filter((x) => x.come === "contanti")),
+        riga("Anticipate, come non ancora scelto", pg.filter((x) => x.chi && !x.come)), riga("Pagate, come non indicato", pg.filter((x) => !x.chi && !x.come))].filter((r) => r[1]), tot, "Nessuna spesa.")); }
     $("org-tit").textContent = se ? "Incassi e spese della serata" : "Spese generali";
     if (inc.length) { // gli incassi della serata, prima delle spese
       const h = el("div", "gruppo-h"); h.appendChild(el("h3", "", "Incassi · " + inc.length)); h.appendChild(el("span", "mono", soldi(itot))); box.appendChild(h);
@@ -1322,8 +1324,8 @@
   }
   // scegliendo chi l'ha anticipata la spesa è pagata (con i suoi soldi): resta da riprendere a fine serata
   $("s-chi").addEventListener("change", () => { const c = !!$("s-chi").value; if (c) $("s-pagata").checked = true; $("s-ripresa-l").hidden = !c; if (!c) $("s-ripresa").checked = false; mostraCome(); });
-  // "Pagata con" (bonifico o contanti): solo se pagata e non anticipata da uno di noi
-  function mostraCome() { $("s-come-l").hidden = !$("s-pagata").checked || !!$("s-chi").value; }
+  // "Pagata con" (bonifico o contanti): per tutte le spese pagate, anche quelle anticipate
+  function mostraCome() { $("s-come-l").hidden = !$("s-pagata").checked && !$("s-chi").value; }
   $("s-pagata").addEventListener("change", mostraCome);
   $("form-spesa").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1334,7 +1336,7 @@
     const sera = SERATE.find((z) => z.id === $("s-serata").value);
     const dati = { data: sera ? sera.data : (spesaMod && !spesaMod.serata ? spesaMod.data : isoOggi()), cent, desc: pulito("s-desc", 80), cat: pulito("s-cat", 40) || "Altro", serata: $("s-serata").value, nota: pulito("s-nota", 120), pagata: $("s-pagata").checked, tipo: $("s-tipo").value, chi: $("s-chi").value };
     dati.ripresa = !!dati.chi && $("s-ripresa").checked; if (dati.chi) dati.pagata = true;
-    dati.come = dati.pagata && !dati.chi ? $("s-come").value : ""; // anticipata = già pagata al fornitore
+    dati.come = dati.pagata ? $("s-come").value : ""; // anticipata = già pagata al fornitore
     if (dati.tipo !== "fissa") dati.fissa = ""; // diventata variabile: non è più legata alla spesa fissa
     // la stessa categoria scritta in un altro modo (maiuscole) diventa quella già usata
     const gia = CAT_BASE.concat(SPESE.map((z) => z.cat)).find((c) => c.toLowerCase() === dati.cat.toLowerCase()); if (gia) dati.cat = gia;
