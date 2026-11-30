@@ -36,6 +36,7 @@ tolte solo lì). Sezione "Checklist" in Zona Calda per cambiare il modello.
 Spese di Zona Calda: `chi` = chi l'ha anticipata (Giordano o David, `ZC_SOCI`; la spesa diventa pagata). A fine serata si fanno i conti:
 `ripresa: true` = soldi già presi dall'incasso (pulsante "Anticipata" → "Pagata" sulla spesa, o "Pagato tutto a X" nel riquadro
 "Conti della serata", che mostra per ognuno anticipato, già pagato e da prendere, e il totale da prendere dall'incasso).
+Spese da pagare: toccando "Da pagare" si sceglie Bonifico o Contanti (`come`), anche nel modulo ("Pagata con"); riepilogo "Stato" diviso così.
 Incassi di Zona Calda (`incassi`: serata, cent, metodo "pos"|"cash", cat, nota): dentro la serata pulsante "Aggiungi incasso",
 riquadri Incassi (POS/Cash) e Utile (incassi − spese), elenco prima delle spese; nei Conti il cash che resta dopo gli anticipi.
 In "Tutte le serate": incassi e utile totali e "Incassi per serata". In "Tutte le serate"
