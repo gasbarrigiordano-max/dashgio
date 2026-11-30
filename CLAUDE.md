@@ -47,3 +47,8 @@ backstage, regia, Foglio Google). Nella sezione ci sono i link alle sue pagine. 
 `ZC_SERATE` (locali/index.html) ha quelle di partenza (28 novembre). Loghi in `locali/loghi/` con i colori originali (non adattati come sul sito Elite); Sunbay ancora da avere.
 Le percentuali si cambiano: per locale (bottone della percentuale sulle schede della Panoramica, o matita del locale;
 vale per i tavoli nuovi) e tavolo per tavolo (campo Percentuale nel modulo del tavolo).
+
+Bilancio › Tasse (su telefono in Altro, su schermo largo voce "Tasse"): versamenti F24, saldo e acconti come uscite
+(`cat:"Tasse e imposte"`, `sub` = imposta, `det` = versamento, `imp` = anno d'imposta, proposto: acconto = anno del
+pagamento, saldo = anno prima). Riepilogo per anno: versato, di cui acconti, per imposta, per anno d'imposta. Contano anche
+le uscite con categoria Tasse/Imposte/F24 già segnate.
