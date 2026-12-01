@@ -58,3 +58,7 @@ Pulsante "Cancella" (Dashboard › Impostazioni, una volta sola): svuota Locali 
 di Costamed, Medov, Costa Crociere o CFFT, Investimenti (sezione `inv`, conti del gruppo Investimenti, anche dalle foto mensili)
 e Trading, con le sezioni; cancella tutti i backup (cloud e dispositivo) e ne fa uno nuovo. Segno: `dashboard/pulizia` (cloud),
 `S.opz.pulito` (Bilancio) e `localStorage dg:pulizia`: con il segno Locali, Investimenti, Trading e il pulsante non si vedono più.
+
+Palestra (programma col metodo 6-8-10-12): ogni peso o ripetizione cambiati mentre ti alleni si salvano subito sull'esercizio
+del muscolo (`usati`, anche senza spuntare la serie) e l'allenamento dopo parte da lì (`prossimi(e)`: usati, se no dal ×5).
+Cambiando il ×5 in Programma gli `usati` di quell'esercizio si azzerano e si riparte dal ×5 nuovo.

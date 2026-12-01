@@ -359,6 +359,17 @@ const inUso = m => (m.esercizi || []).filter(e => e.uso !== false);
 const pesoX5 = e => { const t = String(e.x5 || '').replace(',', '.').match(/\d+(?:\.\d+)?/); return t ? +t[0] : null; };
 const pesiSerie = e => { const p = pesoX5(e); return p ? METODO.rip.map((_, j) => Math.round(p * Math.pow(1 - METODO.calo, j) * 2) / 2) : null; };
 const freccia = ordine => ordine.map(nomeM).join(' → ');
+// per l'allenamento dopo: peso e ripetizioni di ogni serie come l'ultima volta (anche cambiati mentre ti alleni), se no dal ×5
+const prossimi = e => { const p = pesiSerie(e), u = Array.isArray(e.usati) ? e.usati : [];
+  return METODO.rip.map((r, j) => ({ kg: u[j] && u[j].kg != null ? u[j].kg : p ? p[j] : null, rip: u[j] && u[j].rip ? u[j].rip : r })); };
+const pesiProssimi = e => { const l = prossimi(e); return l.some(x => x.kg != null) ? l.map(x => x.kg) : null; };
+// "40 → 35 → 30,5 → 26,5 kg" o, se le ripetizioni non sono quelle del metodo, "40×6 → 35×9 …"
+function testoProssimi(e){
+  const l = prossimi(e), ripMetodo = l.every((x, j) => +x.rip === METODO.rip[j]);
+  if (!l.some(x => x.kg != null)) return ripMetodo ? METODO.rip.join('-') + ' ripetizioni' : l.map(x => x.rip).join('-') + ' ripetizioni';
+  return ripMetodo ? `<span class="mono">${l.map(x => x.kg != null ? kg(x.kg) : '–').join(' → ')}</span> kg`
+    : `<span class="mono">${l.map(x => (x.kg != null ? kg(x.kg) : '–') + '×' + x.rip).join(' → ')}</span>`;
+}
 
 /* ---- storico per muscolo e proposta del bimestre dopo: gli esercizi cambiano ogni 2 mesi ----
    Il periodo della scheda pesi ("O/N", "G/F"…) dice in che bimestre si è fatto un esercizio; con gli allenamenti
@@ -453,11 +464,11 @@ function cardOggiProgramma(){
   const oggi = oggiISO(), g = PR.giorno(pr, oggi), giaFatto = P.sessioni.some(s => s.d === oggi && String(s.schedaId || '').startsWith('prog:'));
   let testa;
   if (g) {
-    const es = g.ordine.flatMap(id => inUso(muscoli().find(m => m.id === id) || {esercizi: []}).map(e => ({...e, m: id, pesi: pesiSerie(e)})));
+    const es = g.ordine.flatMap(id => inUso(muscoli().find(m => m.id === id) || {esercizi: []}).map(e => ({...e, m: id})));
     const due = g.ordine.length > 1;
     testa = `<h2>Oggi: ${esc(freccia(g.ordine))}</h2>
       <p class="nota">${due ? (g.secondoGiorno ? `Secondo giorno della coppia: priorità a <b>${esc(nomeM(g.ordine[0]))}</b>, si parte dal suo esercizio più pesante.` : `Primo giorno della coppia: priorità a <b>${esc(nomeM(g.ordine[0]))}</b>. Domani si inverte.`) : 'Un solo muscolo oggi.'}</p>
-      ${es.length ? `<div class="oggi-es">${es.map(e => `<div class="r"><b>${esc(e.nome)}</b><small>${esc(nomeM(e.m))} · ${e.pesi ? `<span class="mono">${e.pesi.map(kg).join(' → ')}</span> kg` : METODO.rip.join('-') + ' ripetizioni'}</small></div>`).join('')}</div>
+      ${es.length ? `<div class="oggi-es">${es.map(e => `<div class="r"><b>${esc(e.nome)}</b><small>${esc(nomeM(e.m))} · ${testoProssimi(e)}</small></div>`).join('')}</div>
       <p class="nota" style="margin-top:6px">4 serie da ${METODO.rip.join('-')} ripetizioni: la prima col peso ×5, poi il 10–15% in meno a ogni serie.</p>`
         : `<p class="nota avviso">Non ci sono ancora esercizi per ${esc(g.ordine.map(nomeM).join(' e '))}: aggiungili in <a href="#" onclick="tab='schede';disegna();return false">Programma</a>.</p>`}
       <div class="azioni"><button class="btn" type="button" onclick="iniziaProgramma()">${giaFatto ? 'Rifai l\'allenamento di oggi' : 'Inizia l\'allenamento di oggi'}</button></div>`;
@@ -469,7 +480,7 @@ function cardOggiProgramma(){
 }
 // gli esercizi in uso dei muscoli del giorno, pronti per l'allenamento (4 serie col peso suggerito)
 const eserciziDelGiorno = g => g.ordine.flatMap(id => inUso(muscoli().find(m => m.id === id) || {esercizi: []}).map(e => ({ id: nuovoId(), nome: e.nome, muscolo: id,
-  obiettivo: {serie: String(METODO.rip.length), rip: METODO.rip.join('-'), rec: e.rec || '', note: e.note || '', pesi: pesiSerie(e)}, serie: METODO.rip.map(() => ({kg: '', rip: '', fatto: false})) })));
+  obiettivo: {serie: String(METODO.rip.length), rip: prossimi(e).map(x => x.rip).join('-'), rec: e.rec || '', note: e.note || '', pesi: pesiProssimi(e)}, serie: METODO.rip.map(() => ({kg: '', rip: '', fatto: false})) })));
 // allenamento aperto: gli esercizi in uso che non ci sono ancora (per esempio importati dopo averlo aperto).
 // I muscoli sono quelli dell'allenamento stesso ('prog:BD'), anche se intanto è passata la mezzanotte
 function mancantiDiOggi(){
@@ -597,15 +608,20 @@ function cardEsercizio(es, i){
     <div class="es-piedi"><button class="link" type="button" onclick="aggiungiSerie(${i})">+ Serie</button>${es.serie.length > 1 ? `<button class="link" type="button" onclick="togliSerie(${i})">− Serie</button>` : ''}</div>
   </section>`;
 }
-function cambiaSet(i, j, campo, v){ const es = P.inCorso.esercizi[i], s = es.serie[j]; s[campo] = v.replace(/[^\d.,]/g, ''); salva('inCorso'); if (s.fatto) registraUsato(es, j, s); }
-// pesi usati nelle serie del metodo (6, 8, 10, 12 ripetizioni): restano sull'esercizio del muscolo e si vedono in Programma
+// ogni peso o ripetizione cambiati mentre ti alleni si salvano subito, e l'allenamento dopo parte da lì
+function cambiaSet(i, j, campo, v){ const es = P.inCorso.esercizi[i], s = es.serie[j]; s[campo] = v.replace(/[^\d.,]/g, ''); salva('inCorso'); registraUsato(es, j, s); }
+// pesi e ripetizioni usati nelle serie del metodo (6, 8, 10, 12): restano sull'esercizio del muscolo, si vedono in Programma
+// e sono quelli proposti all'allenamento dopo. Un campo vuoto tiene il valore di prima (o quello proposto)
 function registraUsato(es, j, s){
-  if (j >= METODO.rip.length || !P.muscoli || !P.muscoli.length || num(s.kg) == null) return;
+  if (j >= METODO.rip.length || !P.muscoli || !P.muscoli.length) return;
+  const kgN = num(s.kg), ripN = num(s.rip); if (kgN == null && !ripN) return;
   const k = chiave(es.nome), dove = es.muscolo ? P.muscoli.filter(m => m.id === es.muscolo) : P.muscoli;
   let e = null; for (const m of dove) { e = (m.esercizi || []).find(x => chiave(x.nome) === k); if (e) break; }
   if (!e) return;
-  const u = Array.from({length: METODO.rip.length}, (_, n) => (Array.isArray(e.usati) && e.usati[n]) || null);
-  u[j] = {kg: num(s.kg), rip: num(s.rip)}; e.usati = u; e.usatiD = P.inCorso.d;
+  const sugg = prossimi(e)[j], u = Array.from({length: METODO.rip.length}, (_, n) => (Array.isArray(e.usati) && e.usati[n]) || null), prima = u[j] || {};
+  const nuovo = {kg: kgN != null ? kgN : (prima.kg ?? sugg.kg), rip: ripN || prima.rip || sugg.rip};
+  if (prima.kg === nuovo.kg && prima.rip === nuovo.rip && e.usatiD === P.inCorso.d) return;
+  u[j] = nuovo; e.usati = u; e.usatiD = P.inCorso.d;
   salva('muscoli');
 }
 function spunta(i, j){
@@ -687,7 +703,7 @@ function disegnaBozza(nuova){
       <input aria-label="Peso per 5 ripetizioni, esercizio ${i + 1}" inputmode="decimal" value="${esc(e.x5 || '')}" placeholder="kg" oninput="bozza.esercizi[${i}].x5=this.value">
       <label class="uso"><input type="checkbox" aria-label="In uso, esercizio ${i + 1}" ${e.uso !== false ? 'checked' : ''} onchange="bozza.esercizi[${i}].uso=this.checked"></label>
       <button class="x" type="button" aria-label="Togli esercizio ${i + 1}" onclick="bozza.esercizi.splice(${i},1);disegnaBozza(false)">✕</button>
-      ${e.usati && e.usati.some(Boolean) ? `<small class="usati">Usati ${esc(fmtD(e.usatiD))}: ${METODO.rip.map((r, n) => e.usati[n] ? `${r} rip <b>${esc(kg(e.usati[n].kg))} kg</b>` : '').filter(Boolean).join(' · ')}</small>` : ''}
+      ${e.usati && e.usati.some(Boolean) ? `<small class="usati">Usati ${esc(fmtD(e.usatiD))}: ${METODO.rip.map((r, n) => e.usati[n] ? `${e.usati[n].rip || r} rip <b>${e.usati[n].kg != null ? esc(kg(e.usati[n].kg)) + ' kg' : '–'}</b>` : '').filter(Boolean).join(' · ')}</small>` : ''}
       ${e.x8 || e.x10 || e.mesi ? `<small class="info">${esc([e.x8 && '×8 ' + e.x8 + ' kg', e.x10 && '×10 ' + e.x10 + ' kg', e.mesi && 'periodo ' + e.mesi].filter(Boolean).join(' · '))}</small>` : ''}
       ${i ? `<button class="link" type="button" style="grid-column:1/-1;justify-self:start;min-height:30px" onclick="sposta(${i},false)">↑ Sposta su</button>` : ''}</div>`).join('')}` : `
     <div class="ese-tit"><span>Esercizio</span><span>Serie</span><span>Rip</span><span>Rec (s)</span><span></span></div>
@@ -710,6 +726,9 @@ function salvaScheda(){
     if (!bozza.nome) return toast('Dai un nome al muscolo');
     const {tipo, ...m} = bozza;
     m.esercizi = [...m.esercizi.filter(e => e.uso !== false), ...m.esercizi.filter(e => e.uso === false)]; // prima quelli in uso
+    // peso ×5 cambiato a mano: l'allenamento dopo riparte da lì (non dai pesi usati l'ultima volta)
+    const vecchio = (muscoli().find(x => x.id === m.id) || {esercizi: []}).esercizi;
+    m.esercizi = m.esercizi.map(e => { const v = vecchio.find(x => chiave(x.nome) === chiave(e.nome)); if (!v || String(v.x5 || '') === String(e.x5 || '')) return e; const {usati, ...r} = e; return r; });
     P.muscoli = muscoli().map(x => x.id === m.id ? m : x); salva('muscoli'); chiudi(); disegna(); return;
   }
   if (!bozza.nome) return toast('Dai un nome alla scheda');
