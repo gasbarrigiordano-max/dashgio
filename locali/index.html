@@ -1534,8 +1534,12 @@
   // avvio: accesso e sblocco come in dashgio (se è già aperta lì, su questo dispositivo si apre da sola)
   disegna();
   window.motoVista = () => document.querySelector("main");
-  Cassaforte.porta({ nome: "i Locali", bilancio: "../bilancio/", torna: "locali/" })
-    .then(carica)
+  // dopo "Cancella" (Dashboard) i Locali non ci sono più
+  const pulito = () => { try { return !!localStorage.getItem("dg:pulizia"); } catch (e) { return false; } };
+  function chiusa() { const p = document.createElement("p"); p.textContent = "Sezione non disponibile."; p.style.cssText = "color:#fff;font:600 15px system-ui;text-align:center;margin:40vh 16px 0"; document.body.replaceChildren(p); }
+  if (pulito()) chiusa();
+  else Cassaforte.porta({ nome: "i Locali", bilancio: "../bilancio/", torna: "locali/" })
+    .then(async () => { try { if (await Cassaforte.sbircia("dashboard", "pulizia")) { localStorage.setItem("dg:pulizia", "1"); return chiusa(); } } catch (e) {} return carica(); })
     .catch((e) => avviso("Cassaforte non disponibile: " + ((e && e.message) || e)));
 </script>
 </body>

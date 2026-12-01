@@ -52,3 +52,9 @@ Bilancio › Tasse (su telefono in Altro, su schermo largo voce "Tasse"): versam
 (`cat:"Tasse e imposte"`, `sub` = imposta, `det` = versamento, `imp` = anno d'imposta, proposto: acconto = anno del
 pagamento, saldo = anno prima). Riepilogo per anno: versato, di cui acconti, per imposta, per anno d'imposta. Contano anche
 le uscite con categoria Tasse/Imposte/F24 già segnate.
+
+Pulsante "Cancella" (Dashboard › Impostazioni, una volta sola): svuota Locali (`locali/locali`) e lo nasconde; nel Bilancio
+(`pulisciDati` in bilancio/index.html, chiamata dalla Dashboard) toglie le entrate che non vengono da Lavoro (`lav`) e non sono
+di Costamed, Medov, Costa Crociere o CFFT, Investimenti (sezione `inv`, conti del gruppo Investimenti, anche dalle foto mensili)
+e Trading, con le sezioni; cancella tutti i backup (cloud e dispositivo) e ne fa uno nuovo. Segno: `dashboard/pulizia` (cloud),
+`S.opz.pulito` (Bilancio) e `localStorage dg:pulizia`: con il segno Locali, Investimenti, Trading e il pulsante non si vedono più.

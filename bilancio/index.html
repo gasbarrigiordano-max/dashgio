@@ -291,6 +291,9 @@ nav button.on{background:var(--nav-on)}
 @media (max-width:420px){ nav button{min-width:0;font-size:9.5px;letter-spacing:-.01em} }
 nav button svg{width:21px;height:21px}
 nav button.wide-only{display:none}
+/* dopo "Cancella" (Dashboard): Investimenti e Trading non ci sono più (su schermo largo Altro è Trading) */
+body.pulito nav button[data-t=inv]{display:none!important}
+@media (min-width:900px){ body.pulito nav button[data-t=altro]{display:none!important} }
 /* ordine della barra del telefono: Panoramica, Movimenti, Carte, Rate, Patrimonio, Altro */
 nav button[data-t=home]{order:1} nav button[data-t=mov]{order:2} nav button[data-t=carte]{order:3}
 nav button[data-t=rate]{order:4} nav button[data-t=pat]{order:5} nav button[data-t=altro]{order:6}
@@ -803,6 +806,34 @@ const now = new Date();
 const ui = { tab:'home', year: now.getFullYear(), month: now.getMonth(), tipo:'all', q:'', mxTipo:'u', altro:'rate', rateTab:'due', carta:'', plMonth: now.getMonth() };
 
 function buildSeed(){ return { tx:[], conti:[], rate:[], inv:[], trading:[] }; }
+/* ---- Pulizia (pulsante "Cancella" della Dashboard) ----
+   Si tolgono per sempre: le entrate che non vengono da Lavoro e non sono di Costamed, Medov, Costa Crociere o CFFT; gli
+   investimenti (sezione, conti del gruppo Investimenti, anche dalle foto mensili del patrimonio) e il trading. Dopo, le sezioni
+   Investimenti e Trading non si vedono più (S.opz.pulito, su tutti i dispositivi). I saldi dei conti non cambiano. */
+const PULITO = () => { try { if(S && S.opz && S.opz.pulito) return true; return !!localStorage.getItem('dg:pulizia'); } catch(e){ return false; } };
+const AGENZIE_OK = /medov|\bcfft\b|fruit\s*&?\s*forest|costa\s*med|costamed|\bcosta\b/i;
+const entrataDaTenere = t => t.t!=='e' || !!t.lav || AGENZIE_OK.test([t.cat, t.sub, t.det, t.note].join(' '));
+// anche la Dashboard e Locali di questo dispositivo lo sanno (stesso sito): nascondono Locali e il pulsante
+function segnaPulito(){ try { const p = PULITO(); document.body.classList.toggle('pulito', p); if(S && S.opz && S.opz.pulito) localStorage.setItem('dg:pulizia', '1'); } catch(e){} }
+window.pulisciDati = async function(){
+  if(CLOUD && !cloud.key) throw new Error('il Bilancio non è ancora aperto');
+  const prima = S.tx.filter(t=>t.t==='e').length;
+  S.tx = S.tx.filter(entrataDaTenere);
+  S.inv = []; S.trading = [];
+  S.conti = S.conti.filter(c=>c.g!=='Investimenti');
+  (S.storico||[]).forEach(f=>{
+    const v = (f.g && f.g.Investimenti) || 0;
+    if(f.g) delete f.g.Investimenti;
+    if(v) f.tot = round2((f.tot||0) - v);
+    if(Array.isArray(f.conti)) f.conti = f.conti.filter(c=>c.g!=='Investimenti');
+  });
+  if(!S.opz) S.opz = {};
+  S.opz.pulito = true;
+  if(CLOUD){ cloud.svuota = true; save(); clearTimeout(cloud.timer); cloud.timer = null; await cloud.flush(); if(cloud.dirty().length) throw new Error('salvataggio del Bilancio non riuscito'); }
+  else save();
+  segnaPulito();
+  return {entrateTolte: prima - S.tx.filter(t=>t.t==='e').length};
+};
 function save(){ store.set(S); }
 
 /* ============ UTILS ============ */
@@ -1242,6 +1273,12 @@ const SUB = ['rate','carte','abbo','inv','tasse'];      // sezioni disegnate nel
 const IN_ALTRO = ['mx','abbo','inv','tasse','trading'];   // su telefono stanno dentro Altro (Mensile ha la sua vista)
 function showTab(t){
   const wide = WIDE.matches;
+  if(PULITO()){ // Investimenti e Trading non ci sono più
+    if(t==='inv' || (t==='altro' && wide)) t = 'home';
+    if(['inv','trading'].includes(ui.altroTel)) ui.altroTel = 'mx';
+    if(['inv','trading'].includes(ui.altro)) ui.altro = 'abbo';
+  }
+  segnaPulito();
   if(SUB.includes(t)) ui.altro = t;
   if(!wide){
     if(t==='abbo' || t==='inv' || t==='tasse') t = 'altro';
@@ -1281,6 +1318,7 @@ function renderChips(){
 
 /* ============ RENDER ============ */
 function render(){
+  segnaPulito();
   renderChips();
   ({home:renderHome, mov:renderMov, mx:renderMx, pat:renderPat, altro:renderAltro, rate:renderAltro, carte:renderAltro, abbo:renderAltro, inv:renderAltro, tasse:renderAltro})[ui.tab]();
 }
@@ -1434,7 +1472,7 @@ function renderMovList(){
 /* ---- Mensile (come la tabella Contabilità di Numbers) ---- */
 // su telefono Altro raccoglie Mensile, Abbonamenti, Investimenti e Trading
 function altroSeg(cur){
-  return `<div class="seg" style="margin-bottom:14px">${[['mx','Mensile'],['abbo','Abbon.'],['inv','Invest.'],['tasse','Tasse'],['trading','Trading']].map(([v,l])=>
+  return `<div class="seg" style="margin-bottom:14px">${[['mx','Mensile'],['abbo','Abbon.'],['inv','Invest.'],['tasse','Tasse'],['trading','Trading']].filter(([v])=>!(PULITO() && (v==='inv' || v==='trading'))).map(([v,l])=>
     `<button class="${cur===v?'on':''}" onclick="${v==='mx' ? "showTab('mx')" : `ui.altro='${v}';ui.altroTel='${v}';showTab('altro')`}">${l}</button>`).join('')}</div>`;
 }
 // su schermo largo la tabella del Mensile è alta quanto lo spazio che resta sotto i comandi: finisce dentro la scheda,
@@ -1682,6 +1720,7 @@ function contoIcon(c){
   return m ? `<img class="logo" src="${LOGHI[m[0]]}" alt="">` : `<i class="logo l">${esc((c.n||'?')[0].toUpperCase())}</i>`;
 }
 const GRP = [['Banche','var(--acc)'],['Cash','var(--warn)'],['Investimenti','var(--blue)'],['Fatture','var(--fatt)']];
+const grpVis = () => PULITO() ? GRP.filter(([g])=>g!=='Investimenti') : GRP;
 function renderPat(){
   const patr = sum(S.conti.map(c=>c.v)), base = patr>0 ? patr : 1;
   const tot = g => sum(S.conti.filter(c=>c.g===g).map(c=>c.v));
@@ -1690,10 +1729,10 @@ function renderPat(){
   let html = `<div class="card hero pat-hero">
     <div class="kpi"><small>Patrimonio totale</small><b class="mono">${eur(patr,0)}</b>
       <div class="note" style="color:var(--hero-ink);margin-top:4px">Liquidità ${eur(tot('Banche')+tot('Cash'),0)}</div></div>
-    <div><div class="pat-bar">${GRP.map(([g,col])=>tot(g)>0?`<div style="flex:${tot(g)};background:${col}"></div>`:'').join('')}</div>
-      <div class="pat-leg">${GRP.map(([g,col])=>`<div><i style="background:${col}"></i><span>${nomeGruppo(g)}</span><b class="mono">${eur(tot(g),0)}</b><em class="mono">${pct(tot(g))}</em></div>`).join('')}</div></div>
+    <div><div class="pat-bar">${grpVis().map(([g,col])=>tot(g)>0?`<div style="flex:${tot(g)};background:${col}"></div>`:'').join('')}</div>
+      <div class="pat-leg">${grpVis().map(([g,col])=>`<div><i style="background:${col}"></i><span>${nomeGruppo(g)}</span><b class="mono">${eur(tot(g),0)}</b><em class="mono">${pct(tot(g))}</em></div>`).join('')}</div></div>
   </div><div class="pgs">`;
-  GRP.forEach(([g,col])=>{
+  grpVis().forEach(([g,col])=>{
     const items = S.conti.filter(c=>c.g===g);
     html += `<div class="pg-${g.toLowerCase()}"><div class="gh"><b><i class="dot" style="background:${col}"></i>${nomeGruppo(g)}</b><span class="mono">${eur(tot(g),0)}</span></div><div class="card" style="padding:4px 14px">
       ${items.map(c=>`<div class="acct" onclick="openConto('${c.id}')"><span class="acct-n">${contoIcon(c)}<span>${esc(c.n)}<small>${g==='Fatture' ? fattInfo(c) : pct(c.v)+' del patrimonio'}${c.cripto&&c.cripto.length ? ' · '+c.cripto.map(r=>fmtQ(r.q)+' '+esc(r.sim)).join(', ')+' · in tempo reale' : ''}</small></span></span><b class="mono ${c.v?'':'mut'}">${eur(c.v,0)}</b></div>`).join('') || '<div class="empty" style="padding:12px 0;font-size:12.5px">Nessun conto</div>'}</div></div>`;
@@ -1768,7 +1807,7 @@ function drawPatrChart(){
     tip.replaceChildren();
     const line = (t, cls) => { const e = document.createElement('div'); e.textContent = t; if(cls) e.className = cls; tip.appendChild(e); };
     line(eur(f.tot,0), 'v'); line(`${MESI[+f.m.slice(5)-1]} ${f.m.slice(0,4)}`, 'm');
-    GRUPPI.forEach(k=>{ if(k!=='Fatture' || f.g[k]) line(`${nomeGruppo(k)} ${eur(f.g[k]||0,0)}`); });
+    GRUPPI.forEach(k=>{ if((k!=='Fatture' && !(k==='Investimenti' && PULITO())) || f.g[k]) line(`${nomeGruppo(k)} ${eur(f.g[k]||0,0)}`); });
     if(d) line(dTxt(d), d.v>=0?'pos':'neg');
     tip.style.display = 'block';
     const tx = Math.min(Math.max(x(i) - tip.offsetWidth/2, 0), W - tip.offsetWidth);
@@ -1792,7 +1831,7 @@ function openFoto(m){
     ${f && f.conti && f.conti.length && f.tipo!=='inserito' ? `<div class="card" style="padding:4px 14px;margin-bottom:12px">${f.conti.map(c=>`<div class="acct" style="cursor:default"><span class="acct-n">${contoIcon(c)}<span>${esc(c.n)}<small>${nomeGruppo(c.g)}</small></span></span><b class="mono">${eur(c.v,0)}</b></div>`).join('')}</div>
       <p class="note" style="margin:-4px 0 12px">Salvato il ${fmtD(f.d)}. Puoi correggere i totali qui sotto: il mese diventa "inserito a mano" e non verrà più aggiornato in automatico.</p>` : ''}
     ${f ? '' : `<div class="f"><label>Mese</label><input type="month" id="sf-m" value="${addYM(thisMonth(),-1)}" max="${thisMonth()}"></div>`}
-    <div class="grid2">${GRUPPI.map((k,i)=>`<div class="f"><label>${nomeGruppo(k)} (€)</label><input id="sf-${i}" inputmode="decimal" value="${val(k)}" placeholder="0 €"></div>`).join('')}</div>
+    <div class="grid2">${GRUPPI.map((k,i)=>k==='Investimenti' && PULITO() ? '' : `<div class="f"><label>${nomeGruppo(k)} (€)</label><input id="sf-${i}" inputmode="decimal" value="${val(k)}" placeholder="0 €"></div>`).join('')}</div>
     <button class="btn" onclick="saveFoto('${f?f.m:''}')">Salva</button>
     ${f?`<button class="btn danger" style="margin-top:8px" onclick="if(confirm('Eliminare questo mese dallo storico?')){S.storico=S.storico.filter(x=>x.m!=='${f.m}');save();closeSheet();render();}">Elimina mese</button>`:''}
     <button class="btn ghost" style="margin-top:8px" onclick="closeSheet()">Annulla</button>`);
@@ -1801,7 +1840,7 @@ function saveFoto(m){
   const mese = m || ($('sf-m') && $('sf-m').value);
   if(!/^\d{4}-\d{2}$/.test(mese||'')) return toast('Scegli il mese');
   const old = S.storico.find(x=>x.m===mese);
-  const vals = GRUPPI.map((k,i)=>num($('sf-'+i).value));
+  const vals = GRUPPI.map((k,i)=>$('sf-'+i) ? num($('sf-'+i).value) : 0);
   if(old && !m && !confirm(`${fmtM(mese)} è già nello storico: sostituirlo?`)) return;
   if(old && m && GRUPPI.every((k,i)=>round2(old.g[k]||0)===round2(vals[i]))){ closeSheet(); return; }
   putFoto(fotoPatr(mese, today(), 'inserito', GRUPPI.map((k,i)=>({n:k, g:k, v:vals[i]}))));
@@ -1812,7 +1851,7 @@ function openConto(id, g0){
   if(c.g==='Fatture') return openFattura(id);
   crBozza = (c.cripto||[]).map(r=>({...r}));
   sheet(`<h3>${id?'Modifica conto':'Nuovo conto'}</h3>
-    <div class="f"><label>Gruppo</label><select id="c-g" onchange="if(this.value==='Fatture'){ openFattura('', {n:$('c-n').value.trim(), v:num($('c-v').value)}); return; } $('c-cr').style.display=this.value==='Investimenti'?'':'none';crTotale()">${['Banche','Cash','Investimenti'].map(g=>`<option ${c.g===g?'selected':''}>${g}</option>`).join('')}<option value="Fatture">Fatture in sospeso</option></select></div>
+    <div class="f"><label>Gruppo</label><select id="c-g" onchange="if(this.value==='Fatture'){ openFattura('', {n:$('c-n').value.trim(), v:num($('c-v').value)}); return; } $('c-cr').style.display=this.value==='Investimenti'?'':'none';crTotale()">${['Banche','Cash','Investimenti'].filter(g=>!(g==='Investimenti' && PULITO() && c.g!=='Investimenti')).map(g=>`<option ${c.g===g?'selected':''}>${g}</option>`).join('')}<option value="Fatture">Fatture in sospeso</option></select></div>
     <div class="f"><label>Nome</label><input id="c-n" value="${esc(c.n)}" placeholder="es. ING"></div>
     <div class="f"><label>Saldo (€)</label><input id="c-v" inputmode="decimal" class="amt" value="${c.v||''}" placeholder="0 €"></div>
     <div class="f" id="c-cr" style="${c.g==='Investimenti'?'':'display:none'}"><label>Criptovalute · valore in tempo reale</label>
@@ -1959,6 +1998,7 @@ function crTotale(){
 
 /* ---- Altro: Rate / Investimenti / Trading ---- */
 function renderAltro(){
+  if(PULITO() && !['rate','abbo','carte','tasse'].includes(ui.altro)) ui.altro = 'abbo'; // Investimenti e Trading non ci sono più
 
   let body='';
   if(ui.altro==='rate'){
