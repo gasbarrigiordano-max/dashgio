@@ -359,6 +359,13 @@ const inUso = m => (m.esercizi || []).filter(e => e.uso !== false);
 const pesoX5 = e => { const t = String(e.x5 || '').replace(',', '.').match(/\d+(?:\.\d+)?/); return t ? +t[0] : null; };
 const pesiSerie = e => { const p = pesoX5(e); return p ? METODO.rip.map((_, j) => Math.round(p * Math.pow(1 - METODO.calo, j) * 2) / 2) : null; };
 const freccia = ordine => ordine.map(nomeM).join(' → ');
+// esercizi in uso dei muscoli del giorno alternati: uno del primo muscolo (la priorità), uno del secondo, e così via
+// (Dorso 1, Tricipiti 1, Dorso 2, Tricipiti 2…); se un muscolo ne ha di più, i suoi restano in fondo
+function alternati(ordine){
+  const liste = ordine.map(id => inUso(muscoli().find(m => m.id === id) || {esercizi: []}).map(e => ({e, id}))), out = [];
+  for (let k = 0; liste.some(l => k < l.length); k++) liste.forEach(l => { if (k < l.length) out.push(l[k]); });
+  return out;
+}
 // per l'allenamento dopo: peso e ripetizioni di ogni serie come l'ultima volta (anche cambiati mentre ti alleni), se no dal ×5
 const prossimi = e => { const p = pesiSerie(e), u = Array.isArray(e.usati) ? e.usati : [];
   return METODO.rip.map((r, j) => ({ kg: u[j] && u[j].kg != null ? u[j].kg : p ? p[j] : null, rip: u[j] && u[j].rip ? u[j].rip : r })); };
@@ -464,7 +471,7 @@ function cardOggiProgramma(){
   const oggi = oggiISO(), g = PR.giorno(pr, oggi), giaFatto = P.sessioni.some(s => s.d === oggi && String(s.schedaId || '').startsWith('prog:'));
   let testa;
   if (g) {
-    const es = g.ordine.flatMap(id => inUso(muscoli().find(m => m.id === id) || {esercizi: []}).map(e => ({...e, m: id})));
+    const es = alternati(g.ordine).map(({e, id}) => ({...e, m: id}));
     const due = g.ordine.length > 1;
     testa = `<h2>Oggi: ${esc(freccia(g.ordine))}</h2>
       <p class="nota">${due ? (g.secondoGiorno ? `Secondo giorno della coppia: priorità a <b>${esc(nomeM(g.ordine[0]))}</b>, si parte dal suo esercizio più pesante.` : `Primo giorno della coppia: priorità a <b>${esc(nomeM(g.ordine[0]))}</b>. Domani si inverte.`) : 'Un solo muscolo oggi.'}</p>
@@ -479,8 +486,8 @@ function cardOggiProgramma(){
   return `<section class="card glass oggi">${testa}</section>`;
 }
 // gli esercizi in uso dei muscoli del giorno, pronti per l'allenamento (4 serie col peso suggerito)
-const eserciziDelGiorno = g => g.ordine.flatMap(id => inUso(muscoli().find(m => m.id === id) || {esercizi: []}).map(e => ({ id: nuovoId(), nome: e.nome, muscolo: id,
-  obiettivo: {serie: String(METODO.rip.length), rip: prossimi(e).map(x => x.rip).join('-'), rec: e.rec || '', note: e.note || '', pesi: pesiProssimi(e)}, serie: METODO.rip.map(() => ({kg: '', rip: '', fatto: false})) })));
+const eserciziDelGiorno = g => alternati(g.ordine).map(({e, id}) => ({ id: nuovoId(), nome: e.nome, muscolo: id,
+  obiettivo: {serie: String(METODO.rip.length), rip: prossimi(e).map(x => x.rip).join('-'), rec: e.rec || '', note: e.note || '', pesi: pesiProssimi(e)}, serie: METODO.rip.map(() => ({kg: '', rip: '', fatto: false})) }));
 // allenamento aperto: gli esercizi in uso che non ci sono ancora (per esempio importati dopo averlo aperto).
 // I muscoli sono quelli dell'allenamento stesso ('prog:BD'), anche se intanto è passata la mezzanotte
 function mancantiDiOggi(){
