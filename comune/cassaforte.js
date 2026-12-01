@@ -349,6 +349,18 @@
       snap.docs.forEach(d => { if (via.some(v => d.id === v || d.id.startsWith(v + '__p'))) { b.delete(this.ref().collection('dashboard').doc(d.id)); n++; } });
       if (n) await b.commit();
     },
+    // dopo "Cancella" (Dashboard): via tutti i backup nel cloud e su questo dispositivo, così i dati tolti non restano in una copia
+    async cancellaBackup() {
+      const snap = await this.ref().collection('dashboard').get({ source: 'server' });
+      const via = snap.docs.filter(d => /^bk_\d{8}(_\d{6})?(__p\d+)?$/.test(d.id));
+      for (let i = 0; i < via.length; i += 400) { const b = this.db.batch(); via.slice(i, i + 400).forEach(d => b.delete(d.ref)); await b.commit(); }
+      await this.cancellaBackupDispositivo();
+      return via.length;
+    },
+    // i backup di questo dispositivo fatti prima di "prima" (ISO; senza: tutti)
+    async cancellaBackupDispositivo(prima) {
+      try { for (const k of await bkdb.chiavi()) { const x = await bkdb.get(k); if (!prima || !x || !x.il || x.il < prima) await bkdb.put(k, null); } } catch (e) { console.warn('backup sul dispositivo', e); }
+    },
     async elencoBackup() {
       const cloud = await this._idBackup().catch(() => []), locali = await bkdb.chiavi().catch(() => []);
       const tutti = [...new Set([...cloud, ...locali])].sort().reverse();

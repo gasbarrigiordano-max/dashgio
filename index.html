@@ -222,6 +222,8 @@ a.tile:hover{transform:translateY(-3px);color:var(--tile-ink)}
 body.in-app .app-vista{display:block}
 body.in-app main, body.in-app aside, body.in-app .seg{display:none}
 body.in-app{overflow:hidden}
+/* dopo "Cancella": Locali non c'è più, e nemmeno il pulsante */
+body.pulito a[href="locali/"], body.pulito .solo-prima{display:none !important}
 .app-vista iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:none;background:transparent}
 .app-vista iframe.on{display:block}
 #bil.in-vista{opacity:1;pointer-events:auto;z-index:6;border-radius:28px;transform:none}
@@ -1324,6 +1326,8 @@ function disegnaImpostazioni(){
     <section class="imp-sez"><h3>Backup automatici</h3><p>Ogni giorno una copia cifrata di tutto (Bilancio, Mezzi, Palestra, Lavoro): nel cloud gli ultimi 10 giorni e una al mese per un anno, e su questo dispositivo le ultime 5. Prima di un ripristino viene salvato anche lo stato attuale.</p>
       <div id="bk-imp"><p class="nota">Leggo i backup…</p></div>
       <div class="imp-az"><button type="button" onclick="backupOra()">Fai un backup adesso</button></div></section>
+    ${PULITO() ? '' : `<section class="imp-sez solo-prima"><h3>Cancella</h3><p>Cancella per sempre: Locali (tutta la sezione), le entrate del Bilancio che non vengono da Lavoro e non sono di Costamed, Medov, Costa Crociere o CFFT, gli Investimenti e il Trading (con le loro sezioni) e tutti i backup fatti finora. Dopo, questo pulsante sparisce.</p>
+      <div class="imp-az"><button type="button" class="rosso" onclick="cancellaDati()">Cancella</button></div></section>`}
     <section class="imp-sez"><h3>Attività e sicurezza</h3><p>Registro cifrato di accessi, sblocchi, passphrase o password sbagliate, nuovi dispositivi, cambi di passphrase, ripristini e contenuti bloccati. In rosso quello da controllare.</p>
       <div id="reg-imp"><p class="nota">Leggo il registro…</p></div>
       <div class="imp-az"><button type="button" onclick="svuotaRegistro()">Svuota registro</button></div></section>
@@ -1532,6 +1536,45 @@ function controlla(){
 document.addEventListener('visibilitychange', () => { if(document.visibilityState==='visible' && pronto) setTimeout(leggi, 1500); });
 async function bloccaTutto(){ await Cassaforte.blocca(); location.reload(); }
 
+/* ---- Cancella (Impostazioni): una volta sola, poi il pulsante sparisce ----
+   Locali svuotato e nascosto; nel Bilancio (lo fa Bilancio stesso, pulisciDati) via le entrate che non vengono da Lavoro e
+   non sono di Costamed, Medov, Costa Crociere o CFFT, Investimenti e Trading con le loro sezioni; via tutti i backup e se ne
+   fa subito uno nuovo, già pulito. Il segno resta in dashboard/pulizia (tutti i dispositivi) e in localStorage dg:pulizia. */
+const PULITO = () => { try { return !!localStorage.getItem('dg:pulizia'); } catch(e){ return false; } };
+function segnaPulito(){ document.body.classList.toggle('pulito', PULITO()); }
+segnaPulito();
+async function cancellaDati(){
+  if(PULITO()) return;
+  if(!confirm('Cancellare PER SEMPRE?\n\n• Locali (tutta la sezione)\n• le entrate che non vengono da Lavoro e non sono di Costamed, Medov, Costa Crociere o CFFT\n• Investimenti e Trading, con le loro sezioni\n• tutti i backup fatti finora\n\nNon si può annullare.')) return;
+  if(String(prompt('Per confermare scrivi CANCELLA') || '').trim().toUpperCase() !== 'CANCELLA') return toast('Non cancellato');
+  // il Bilancio qui dietro deve essere aperto: la sua parte la fa lui
+  for(let i = 0; i < 40 && !bilancioPronto(); i++) await new Promise(r => setTimeout(r, 250));
+  const w = W(); if(!bilancioPronto() || !w || !w.pulisciDati) return toast('Il Bilancio non è ancora pronto: riprova tra poco');
+  toast('Cancello…');
+  try {
+    await w.pulisciDati();
+    try { await Cassaforte.leggi('locali', 'locali'); } catch(e){}
+    await Cassaforte.scrivi('locali', 'locali', JSON.stringify({v:3, locali:[], tavoli:[], serate:[], fisse:[], spese:[], incassi:[]}));
+    const il = new Date().toISOString();
+    await Cassaforte.scrivi('dashboard', 'pulizia', JSON.stringify({v:1, il}));
+    localStorage.setItem('dg:pulizia', '1'); localStorage.setItem('dg:puliziaBk', il);
+    await Cassaforte.cancellaBackup();
+    try { await Cassaforte.backupGiornaliero(true); } catch(e){ console.warn('backup dopo la pulizia', e); }
+  } catch(e){ return toast('Cancellazione non finita (' + (e.code || e.message) + '): riprova'); }
+  segnaPulito(); chiudiPannello();
+  toast('Cancellato'); setTimeout(() => location.reload(), 1500);
+}
+// su un altro dispositivo: il segno arriva dal cloud (nasconde Locali e il pulsante, toglie i backup vecchi di questo dispositivo)
+async function leggiPulizia(){
+  try {
+    const t = await Cassaforte.sbircia('dashboard', 'pulizia'); if(!t) return;
+    const il = (JSON.parse(t) || {}).il || '';
+    localStorage.setItem('dg:pulizia', '1'); segnaPulito();
+    if(localStorage.getItem('dg:puliziaBk') !== il){ await Cassaforte.cancellaBackupDispositivo(il); localStorage.setItem('dg:puliziaBk', il); }
+    if(vista === 'locali') dashVai('');
+  } catch(e){ console.warn('pulizia', e); }
+}
+
 /* ---- Le app si aprono qui dentro (#bilancio, #mezzi, #palestra, #lavoro, #locali): la barra a sinistra resta ---- */
 let vista = 'panoramica';
 var graficoVisto; // il grafico della panoramica si è già disegnato una volta
@@ -1547,7 +1590,7 @@ function precarica(lista){
 /* Versione del sito (versione.json, da cambiare a ogni pubblicazione): sull'iPhone la Dashboard aperta dalla schermata Home
    e le app dentro le cornici restavano quelle vecchie in memoria. Le app si aprono con ?v=versione (pagine sempre nuove) e,
    se sul sito c'è una versione diversa da questa, la Dashboard si ricarica da sola. */
-const VERSIONE = '2026-12-01a';
+const VERSIONE = '2026-12-01b';
 const conVersione = u => { const [base, h] = String(u).split('#'); return base + (base.includes('?') ? '&' : '?') + 'v=' + VERSIONE + (h !== undefined ? '#' + h : ''); };
 async function controllaVersione(){
   try {
@@ -1583,7 +1626,7 @@ function dimensiona(){
 }
 function liberaBil(){ bil.classList.remove('in-vista'); bil.title = 'Bilancio (in background)'; ['inset','left','top','width','height','transform','transformOrigin'].forEach(k => bil.style[k] = ''); }
 function mostraVista(v, extra = ''){
-  vista = PERCORSI[v] ? v : 'panoramica';
+  vista = PERCORSI[v] && !(v === 'locali' && PULITO()) ? v : 'panoramica';
   chiudiPannello(); if($('sblocco').classList.contains('on')) chiudiSblocco();
   document.body.classList.toggle('in-app', vista !== 'panoramica');
   { const l = vista !== 'panoramica' ? largoDi(vista) : {si: false, px: 0}; applicaLargo(l.si, l.px); }
@@ -1715,6 +1758,7 @@ document.addEventListener('click', e => {
   giro = setInterval(controlla, 1000);
   leggiPalestra(); setInterval(leggiPalestra, 60000);
   leggiLavoro(); setInterval(leggiLavoro, 60000);
+  leggiPulizia();
   disegnaGoogle();
   if(GCAL_CLIENT_ID){ if(GC.conti.length) caricaGis().catch(() => {}); gcalAuto(); }
 })();
