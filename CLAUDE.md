@@ -62,3 +62,5 @@ e Trading, con le sezioni; cancella tutti i backup (cloud e dispositivo) e ne fa
 Palestra (programma col metodo 6-8-10-12): ogni peso o ripetizione cambiati mentre ti alleni si salvano subito sull'esercizio
 del muscolo (`usati`, anche senza spuntare la serie) e l'allenamento dopo parte da lì (`prossimi(e)`: usati, se no dal ×5).
 Cambiando il ×5 in Programma gli `usati` di quell'esercizio si azzerano e si riparte dal ×5 nuovo.
+Scheda del giorno: gli esercizi in uso dei due muscoli si alternano (`alternati(ordine)`): uno del muscolo con la priorità, uno
+dell'altro, e così via (Dorso 1, Tricipiti 1, Dorso 2, Tricipiti 2…); quelli in più di un muscolo restano in fondo.
