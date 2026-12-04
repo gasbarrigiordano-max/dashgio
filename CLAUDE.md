@@ -40,7 +40,8 @@ Tutte le spese (fisse, variabili, anticipate): toccando "Da pagare" o "Anticipat
 pagata (l'anticipata anche ripresa); anche nel modulo ("Pagata con"); riepilogo "Stato" diviso così.
 Incassi di Zona Calda (`incassi`: serata, cent, metodo "pos"|"cash", cat, nota): dentro la serata pulsante "Aggiungi incasso",
 riquadri Incassi (POS/Cash) e Utile (incassi − spese), elenco prima delle spese; nei Conti il cash che resta dopo gli anticipi.
-In "Tutte le serate": incassi e utile totali e "Incassi per serata". In "Tutte le serate"
+In "Tutte le serate": incassi e utile totali e "Incassi per serata". Dentro una serata c'è anche il "+" tondo fisso in basso a
+destra (`#fab-spesa`, resta lì scorrendo) che aggiunge una spesa a quella serata. In "Tutte le serate"
 accanto a "Spesa di tutte le serate" c'è "Spesa per la prossima serata" (serata già scelta).
 Zona Calda è anche l'altro progetto: il sito zonacaldaclubuse.it (repo `sito-zonacalda`: lista, inviti, porta, staff,
 backstage, regia, Foglio Google). Nella sezione ci sono i link alle sue pagine. Le serate si creano dall'app ("+ Serata");

@@ -84,6 +84,14 @@
   .head p{margin:4px 0 0;font-size:13px;color:var(--ink2)}
   .pill{background:var(--acc);color:#fff;border:0;cursor:pointer;text-decoration:none;font-weight:700;font-size:13px;border-radius:99px;padding:0 18px;min-height:44px;box-shadow:0 8px 20px rgba(242,113,28,.35);display:inline-flex;align-items:center;gap:6px}
   .pill:hover{filter:brightness(1.08)}
+  /* Zona Calda, dentro una serata: "+" tondo fisso in basso a destra (resta lì scorrendo) per aggiungere una spesa a quella serata */
+  .fab-spesa{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(18px + var(--sab));z-index:20;width:58px;height:58px;border-radius:50%;border:0;
+    background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 10px 26px rgba(242,113,28,.45),0 2px 6px rgba(0,0,0,.3)}
+  .fab-spesa[hidden]{display:none}
+  .fab-spesa:hover{filter:brightness(1.08)}
+  .fab-spesa:active{transform:scale(.94)}
+  .fab-spesa[disabled]{opacity:.6;cursor:default}
+  body.con-fab main{padding-bottom:84px} /* l'ultima spesa non resta sotto il pulsante */
   .pill[disabled]{opacity:.6;cursor:default}
   .pill.sec-pill{background:rgba(255,255,255,.12);border:1px solid rgba(255,176,122,.55);box-shadow:none;color:#fff}
   .titolo{display:flex;align-items:center;gap:12px;min-width:0}
@@ -332,6 +340,9 @@
       <div class="serate" id="serate"></div>
     </section>
   </main>
+  <button class="fab-spesa" type="button" id="fab-spesa" hidden aria-label="Aggiungi una spesa a questa serata" title="Aggiungi spesa">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
 
 </div>
 
@@ -732,6 +743,7 @@
     $("nuovo-t").textContent = esclusa ? "Aggiungi spesa" : "Aggiungi tavolo";
     $("nuovo").hidden = false; // Zona Calda in "Checklist" lo nasconde (disegnaOrg)
     $("nuovo-prossima").hidden = true; // solo in Zona Calda › Tutte le serate
+    $("fab-spesa").hidden = true; document.body.classList.remove("con-fab"); // solo dentro una serata di Zona Calda (disegnaOrg)
     $("nuovo").disabled = !pronto;
     document.querySelectorAll("[data-id]").forEach((b) => b.setAttribute("aria-current", String(b.dataset.id === corrente)));
 
@@ -990,6 +1002,9 @@
     $("nuovo").hidden = zcSel === "check";
     { const sr = SERATE.filter((x) => x.data >= isoOggi()).sort((a, b) => a.data.localeCompare(b.data))[0];
       const inSerata = SERATE.some((x) => x.id === zcSel);
+      const se = SERATE.find((x) => x.id === zcSel);
+      $("fab-spesa").hidden = !inSerata; $("fab-spesa").disabled = !pronto; document.body.classList.toggle("con-fab", inSerata);
+      if (se) $("fab-spesa").setAttribute("aria-label", "Aggiungi una spesa a " + se.nome);
       $("nuovo-prossima").hidden = !(inSerata || (zcSel === "tutte" && sr));
       if (inSerata) $("nuovo-prossima-t").textContent = "Aggiungi incasso";
       else if (sr) $("nuovo-prossima-t").textContent = "Spesa per la prossima serata · " + new Date(sr.data + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "short" }); }
@@ -1244,6 +1259,7 @@
     const sr = SERATE.filter((x) => x.data >= isoOggi()).sort((a, b) => a.data.localeCompare(b.data))[0]; if (!sr) return;
     apriSpesa(null, sr.id);
   });
+  $("fab-spesa").addEventListener("click", () => { if (SERATE.some((x) => x.id === zcSel)) apriSpesa(null, zcSel); });
   $("nuovo").addEventListener("click", () => ((trova(corrente) || {}).org ? (zcSel === "fisse" || zcSel === "tutte" ? apriFissa(null) : apriSpesa(null)) : apriTavolo(null)));
 
   // aggiungi o modifica un incasso di una serata (POS o Cash)
