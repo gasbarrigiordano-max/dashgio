@@ -3032,6 +3032,13 @@ function bordoImporta(){
     } else {
       // struttura sempre allineata a Mezzi (voce, dettaglio, nota); importo, data e conto finché non li cambi qui
       if(t.cat!=='Mezzi' || t.sub!==v.sub || t.det!==v.det || t.note!==v.note){ Object.assign(t, {cat:'Mezzi', sub:v.sub, det:v.det, note:v.note}); cambi++; }
+      // messa a rate in Mezzi dopo (scheda già importata, non toccata qui): nasce il piano rate
+      if(v.rate && !t.rata && mio(t) && v.d >= o.pagDal && v.amt===t.amt){
+        const pr = pagDi(v), rid = uid(); applyPag(t,-1);
+        S.rate.push({id:rid, tipo:v.rate.tipo, prod:[v.sub, v.det].join(' · '), acq:v.d, n:v.rate.n, rata:v.rate.rata, tot:round2(v.rate.rata*v.rate.n), imp:v.amt,
+          first:addMonths(v.d,1), pre:0, done:0, fi:0, conto:pr.conto, carta:pr.carta, tx:v.id});
+        Object.assign(t, {carta:'', pag:'', conto:'', rata:rid}); addServizio(v.rate.tipo); piani++; cambi++;
+      }
       const pg = pagDi(v);
       if(mio(t) && (t.amt!==v.amt || t.d!==v.d || (!t.rata && (t.carta!==pg.carta || t.pag!==pg.pag || t.conto!==pg.conto)))){
         applyPag(t,-1); Object.assign(t, {amt:v.amt, d:v.d, bfAmt:v.amt, bfD:v.d}, t.rata ? {} : pg); applyPag(t); cambi++;

@@ -3428,8 +3428,27 @@ function pagInitFields() {
       if (lb) lb.textContent = 'Pagato con';
     }
     sel.classList.add('pag-sel');
+    if (!['exp', 'va-exp', 'oil-ref'].includes(base) && !pagCarb(sel) && !document.getElementById(base + '-rate')) pagRateCampi(base, sel.closest('.field'));
   });
   pagRefreshSelects();
+}
+// "Pagamento a rate" (gomme, manutenzioni, tagliando, bollo, assicurazione…): come nelle Spese. In Bilancio la spesa
+// diventa un acquisto a rate (importo ÷ numero rate) e le rate escono da "Pagato con"
+function pagRateCampi(base, dopo) {
+  if (!dopo) return;
+  const w = document.createElement('div');
+  w.innerHTML = `<div class="field"><label style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0; cursor:pointer;">
+      <span>Pagamento a rate</span>
+      <input type="checkbox" id="${base}-rate" onchange="document.getElementById('${base}-rate-f').style.display=this.checked?'block':'none'" style="width:20px; height:20px; accent-color:var(--brass); flex-shrink:0; margin-left:10px;">
+    </label></div>
+    <div class="field" id="${base}-rate-f" style="display:none;">
+      <div class="stat-row">
+        <div class="field" style="margin-bottom:0;"><label>Numero rate</label><input type="number" id="${base}-rate-n" inputmode="numeric" min="2" placeholder="es. 3"></div>
+        <div class="field" style="margin-bottom:0;"><label>Servizio</label><select id="${base}-rate-s" class="pag-servizio"></select></div>
+      </div>
+      <div class="field-hint">Nel Bilancio diventa un acquisto a rate: importo diviso per il numero di rate, che escono da "Pagato con".</div>
+    </div>`;
+  dopo.after(...w.children);
 }
 function pagRefreshSelects() {
   const html = pagOptionsHtml(false), htmlCarb = pagOptionsHtml(true);
@@ -3448,13 +3467,27 @@ function pagSet(base, rec) {
   if ((base === 'exp' || base === 'va-exp') && sel.dataset.carb !== '1') { sel.dataset.carb = '1'; sel.innerHTML = pagOptionsHtml(true); }
   let ultimo = ''; try { ultimo = localStorage.getItem('bordo:ultimoPag') || ''; } catch (e) {}
   pagSelectValue(sel, rec ? (rec.pagId || rec.paymentMethod || '') : ultimo);
+  const cb = document.getElementById(base + '-rate');
+  if (cb) {
+    const on = !!(rec && rec.installments);
+    cb.checked = on; document.getElementById(base + '-rate-f').style.display = on ? 'block' : 'none';
+    document.getElementById(base + '-rate-n').value = on && rec.installmentCount ? rec.installmentCount : '';
+    const ss = document.getElementById(base + '-rate-s'); ss.value = (on && rec.installmentService) || 'PayPal'; if (!ss.value && ss.options.length) ss.selectedIndex = 0;
+  }
 }
 // al salvataggio: {pagId, paymentMethod} da mettere nella spesa e nella scheda
 function pagGet(base) {
   const sel = document.getElementById(pagSelId(base));
   const v = sel ? sel.value : '';
   if (v) { try { localStorage.setItem('bordo:ultimoPag', v); } catch (e) {} }
-  return { pagId: v || null, paymentMethod: v ? pagLabel(v) : null };
+  const out = { pagId: v || null, paymentMethod: v ? pagLabel(v) : null };
+  const cb = document.getElementById(base + '-rate');
+  if (cb) {
+    const n = parseInt(document.getElementById(base + '-rate-n').value);
+    const on = cb.checked && n >= 2;
+    Object.assign(out, { installments: on, installmentCount: on ? n : null, installmentAmount: null, installmentService: on ? (document.getElementById(base + '-rate-s').value || null) : null });
+  }
+  return out;
 }
 async function pagCarica() {
   try {
@@ -4448,13 +4481,13 @@ function vaOpenInsuranceModal(id) {
   }
   document.getElementById('va-insurance-modal-overlay').classList.add('show');
 }
-function vaSyncLinkedExpense(entry, { date, amount, note, category, excluded, pagId = null, paymentMethod = null }) {
+function vaSyncLinkedExpense(entry, { date, amount, note, category, excluded, pagId = null, paymentMethod = null, ...rate }) {
   category = category || 'altro'; excluded = !!excluded;
-  Object.assign(entry, { pagId, paymentMethod }); // per riaprire la scheda col metodo scelto
+  Object.assign(entry, { pagId, paymentMethod, ...rate }); // per riaprire la scheda col metodo scelto (e le rate)
   if (amount && amount > 0) {
     const existing = entry.expenseId && vState.expenses.find(x => x.id === entry.expenseId);
-    if (existing) Object.assign(existing, { amount, date: date || todayISO(), note, category, excluded, pagId, paymentMethod });
-    else { const newId = uid(); vState.expenses.push({ id: newId, category, amount, date: date || todayISO(), note, excluded, pagId, paymentMethod }); entry.expenseId = newId; }
+    if (existing) Object.assign(existing, { amount, date: date || todayISO(), note, category, excluded, pagId, paymentMethod, ...rate });
+    else { const newId = uid(); vState.expenses.push({ id: newId, category, amount, date: date || todayISO(), note, excluded, pagId, paymentMethod, ...rate }); entry.expenseId = newId; }
   } else if (entry.expenseId) {
     vState.expenses = vState.expenses.filter(x => x.id !== entry.expenseId);
     entry.expenseId = null;
@@ -7995,16 +8028,16 @@ function estimatedEngineHours() {
 }
 
 /* ---- Collegamento automatico ricambi -> Spese (categoria Manutenzione) ---- */
-function syncPartExpense(entry, { date, amount, note, category, excluded, pagId = null, paymentMethod = null }) {
+function syncPartExpense(entry, { date, amount, note, category, excluded, pagId = null, paymentMethod = null, ...rate }) {
   category = category || 'manutenzione';
   excluded = !!excluded;
-  Object.assign(entry, { pagId, paymentMethod }); // per riaprire la scheda col metodo scelto
+  Object.assign(entry, { pagId, paymentMethod, ...rate }); // per riaprire la scheda col metodo scelto (e le rate)
   if (amount && amount > 0) {
     if (entry.expenseId && state.expenses.find(x => x.id === entry.expenseId)) {
-      Object.assign(state.expenses.find(x => x.id === entry.expenseId), { amount, date: date || todayISO(), note, category, excluded, pagId, paymentMethod });
+      Object.assign(state.expenses.find(x => x.id === entry.expenseId), { amount, date: date || todayISO(), note, category, excluded, pagId, paymentMethod, ...rate });
     } else {
       const newId = uid();
-      state.expenses.push({ id: newId, category, amount, date: date || todayISO(), note, excluded, pagId, paymentMethod });
+      state.expenses.push({ id: newId, category, amount, date: date || todayISO(), note, excluded, pagId, paymentMethod, ...rate });
       entry.expenseId = newId;
     }
   } else if (entry.expenseId) {
