@@ -65,3 +65,8 @@ del muscolo (`usati`, anche senza spuntare la serie) e l'allenamento dopo parte 
 Cambiando il ×5 in Programma gli `usati` di quell'esercizio si azzerano e si riparte dal ×5 nuovo.
 Scheda del giorno: gli esercizi in uso dei due muscoli si alternano (`alternati(ordine)`): uno del muscolo con la priorità, uno
 dell'altro, e così via (Dorso 1, Tricipiti 1, Dorso 2, Tricipiti 2…); quelli in più di un muscolo restano in fondo.
+
+Mezzi: "Pagamento a rate" (numero rate + servizio) anche nei moduli con "Pagato con" che creano una spesa (cambio pezzi/gomme,
+tagliando, manutenzione, bollo, assicurazione, revisione, carrello, dotazioni; non i rifornimenti; le Spese l'avevano già):
+`pagRateCampi`, `pagGet`/`pagSet` → `installments`, `installmentCount`, `installmentService` sulla scheda e sulla spesa. Bilancio
+ne fa un piano rate (importo ÷ rate, prima rata un mese dopo), anche per una spesa già importata e messa a rate dopo.
