@@ -102,13 +102,15 @@
 
   /* riquadri bianchi */
   .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
-  .tile{background:var(--tile);border:0;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0;color:var(--tile-ink);text-align:left;text-decoration:none;transition:transform .15s}
+  .tile{background:var(--tile);border:0;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0;color:var(--tile-ink);text-align:left;text-decoration:none;transition:transform .15s;container-type:inline-size}
   button.tile{cursor:pointer}
   button.tile:hover{transform:translateY(-3px)}
   .tile-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
   .tile-h small{font-size:12px;font-weight:700;color:#3c3631}
   .tile-h span{font-size:11px;font-weight:700;color:var(--acc-ink)}
-  .tile .v{font-size:26px;font-weight:700;color:var(--acc-ink);letter-spacing:-.02em}
+  .tile .v{font-size:26px;font-weight:700;color:var(--acc-ink);letter-spacing:-.02em;white-space:nowrap}
+  /* --n = caratteri della cifra: si rimpicciolisce finché entra nella larghezza del riquadro (mai a capo) */
+  @supports (width:1cqi){ .tile .v{font-size:min(26px, calc(100cqi / (var(--n, 10) * .6)))} }
   .tile .s{font-size:11.5px;color:var(--tile-ink2)}
   .tile.forte{background:var(--acc);color:#fff}
   .tile.forte .tile-h small,.tile.forte .tile-h span,.tile.forte .v,.tile.forte .s{color:#fff}
@@ -200,6 +202,11 @@
     .tav.spesa .g, .tav.spesa .metodo, .tav.spesa .stato{order:2}
     .tav.spesa .apri{order:1}
     .metodo .lungo{display:none} .metodo .corto{display:inline !important}
+    /* importi in migliaia: la riga sotto parte da sinistra, pulsanti più stretti, così stanno su una riga */
+    .tav.spesa .g{margin-left:0}
+    .tav.spesa .stato{padding:0 10px} .tav.spesa .metodo{padding:0 9px}
+    /* intestazione di fisse/variabili: titolo e totale sopra, "da pagare" bonifico/cash sotto */
+    .gruppo-h .gh-d{order:3;flex-basis:100%;margin-left:0}
   }
   /* Zona Calda (organizzazione): spese e riepiloghi */
   .filtri{display:flex;gap:6px;flex-wrap:wrap}
@@ -224,7 +231,12 @@
   .sera-card .prossima{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:800;color:#fff;background:var(--acc);border-radius:99px;padding:2px 8px;vertical-align:2px}
   .avviso-fisse{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-radius:16px;padding:12px 14px;background:rgba(242,113,28,.14);border:1px solid rgba(242,113,28,.35);font-size:13px;color:var(--ink2)}
   .avviso-fisse b{color:#fff}
-  .gruppo-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:4px}
+  .gruppo-h{display:flex;justify-content:space-between;align-items:center;gap:6px 10px;margin-top:4px;flex-wrap:wrap}
+  .gruppo-h .gh-d{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}
+  .gruppo-h .gh-d .metodo{min-height:24px;font-size:11px;white-space:nowrap;color:var(--ok)}
+  .gruppo-h .gh-d .metodo.bonifico{color:#2a55a8} .gruppo-h .gh-d .metodo.vuoto{color:var(--tile-ink2)}
+  .gruppo-h .gh-t{white-space:nowrap}
+  .gruppo-h .gh-d small{font-size:11.5px;font-weight:700;color:rgba(255,255,255,.7)}
   .gruppo-h h3{margin:0;font-size:13px;font-weight:800;color:#fff} .gruppo-h span{font-size:13px;font-weight:700;color:var(--acc-soft)}
   .checklist{background:var(--tile);color:var(--tile-ink);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
   .checklist .ck-h{display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -552,7 +564,8 @@
   const $ = (id) => document.getElementById(id);
   const trova = (id) => VENUES.find((v) => v.id === id);
   const contati = () => VENUES.filter((v) => !v.esclusa);
-  const euro = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+  // sempre col punto delle migliaia (anche 8.560,00 €, non 8560,00 €)
+  const euro = (() => { try { return new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", useGrouping: "always" }); } catch (e) { return new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }); } })();
   const soldi = (cent) => euro.format(cent / 100);
   const provv = (t) => Math.round(t.cent * t.perc / 100);
   const percTxt = (p) => String(p).replace(".", ",") + "%";
@@ -702,7 +715,7 @@
     const t = el(clic ? "button" : "div", "tile" + (forte ? " forte" : ""));
     if (clic) { t.type = "button"; t.addEventListener("click", clic[0]); t.setAttribute("aria-label", clic[1]); }
     const h = el("div", "tile-h"); h.appendChild(el("small", "", lab)); h.appendChild(el("span", "", tag)); t.appendChild(h);
-    t.appendChild(el("div", "v mono", v));
+    { const d = el("div", "v mono", v); d.style.setProperty("--n", String(String(v).length)); t.appendChild(d); }
     t.appendChild(el("div", "s", s));
     return t;
   }
@@ -866,7 +879,7 @@
   const incassiDi = (id) => INCASSI.filter((x) => x.serata === id);
   const posDi = (l) => l.filter((x) => x.metodo === "pos"), cashDi = (l) => l.filter((x) => x.metodo !== "pos");
   const INC_BASE = ["Ingressi", "Bar", "Tavoli", "Prevendite", "Guardaroba", "Altro"];
-  const segno = (c) => (c < 0 ? "− " : "") + soldi(Math.abs(c));
+  const segno = (c) => (c < 0 ? "−\u00a0" : "") + soldi(Math.abs(c)); // spazio che non va a capo
   const fisseDi = (l) => l.filter((x) => x.tipo === "fissa"), variabiliDi = (l) => l.filter((x) => x.tipo !== "fissa");
   const centDi = (l) => somma(l, (x) => x.cent);
   // le spese fisse del modello che in una serata non ci sono ancora
@@ -893,6 +906,9 @@
     return [...m].map(([k, xs]) => [k, somma(xs, (x) => x.cent), xs.length]).sort((a, b) => b[1] - a[1]);
   }
   const nSpese = (n) => n + (n === 1 ? " spesa" : " spese");
+  // spese ancora da pagare divise per come si pagheranno
+  const daPagareCome = (l) => { const d = l.filter((x) => !x.pagata); return { bonifico: centDi(d.filter((x) => x.come === "bonifico")), cash: centDi(d.filter((x) => x.come === "contanti")), altro: centDi(d.filter((x) => !x.come)) }; };
+  const testoCome = (l) => { const c = daPagareCome(l); return [c.bonifico && "bonifico " + soldi(c.bonifico), c.cash && "cash " + soldi(c.cash), c.altro && "da scegliere " + soldi(c.altro)].filter(Boolean).join(" · "); };
   const nIncassi = (n) => n + (n === 1 ? " incasso" : " incassi");
   // spese anticipate: chi le ha pagate di tasca sua; "ripresa" = a fine serata ha già preso i soldi dall'incasso
   const anticipate = (l, n) => l.filter((x) => x.chi === n);
@@ -1047,7 +1063,7 @@
       const tot = somma(SPESE, (x) => x.cent), sr = serataInVista();
       kpi.appendChild(tile("Spese di tutte le serate", "+ Aggiungi", soldi(tot), (SPESE.length ? nSpese(SPESE.length) + " · " + SERATE.length + (SERATE.length === 1 ? " serata" : " serate") : "Nessuna spesa segnata") + " · tocca per aggiungere una spesa di tutte le serate", true,
         [() => apriFissa(null), "Aggiungi una spesa di tutte le serate (senza data: entra in ogni serata)"]));
-      kpi.appendChild(tile("Da pagare", "Tutte le serate", soldi(somma(dap(SPESE), (x) => x.cent)), dap(SPESE).length ? nSpese(dap(SPESE).length) + " ancora da pagare" : "Tutto pagato"));
+      kpi.appendChild(tile("Da pagare", "Tutte le serate", soldi(somma(dap(SPESE), (x) => x.cent)), dap(SPESE).length ? nSpese(dap(SPESE).length) + " da pagare · " + testoCome(SPESE) : "Tutto pagato"));
       anticipi(SPESE, "Tutte le serate").forEach((t) => kpi.appendChild(t));
       { const it = centDi(INCASSI), sse = centDi(SPESE.filter((x) => x.serata));
         kpi.appendChild(tile("Incassi di tutte le serate", "POS e Cash", soldi(it), INCASSI.length ? "POS " + soldi(centDi(posDi(INCASSI))) + " · Cash " + soldi(centDi(cashDi(INCASSI))) : "Nessun incasso: si segnano dentro la serata"));
@@ -1138,7 +1154,7 @@
       kpi.appendChild(tile("Spese fisse", "Questa serata", soldi(centDi(fisseDi(l))), nSpese(fisseDi(l).length)));
       kpi.appendChild(tile("Spese variabili", "Questa serata", soldi(centDi(variabiliDi(l))), nSpese(variabiliDi(l).length)));
     }
-    kpi.appendChild(tile("Da pagare", se ? "Questa serata" : "Generali", soldi(somma(dap(l), (x) => x.cent)), dap(l).length ? nSpese(dap(l).length) + " ancora da pagare" : "Tutto pagato"));
+    kpi.appendChild(tile("Da pagare", se ? "Questa serata" : "Generali", soldi(somma(dap(l), (x) => x.cent)), dap(l).length ? nSpese(dap(l).length) + " da pagare · " + testoCome(l) : "Tutto pagato"));
     anticipi(l, se ? "Questa serata" : "Generali").forEach((t) => kpi.appendChild(t)); // quanto deve ancora prendere ognuno
     const pct = (c) => tot ? Math.round(c / tot * 100) + "%" : "";
     rb.appendChild(conti(se ? "Conti della serata" : "Conti · spese generali", l, true, inc));
@@ -1162,7 +1178,14 @@
     // le spese della serata in due blocchi: fisse e variabili (dentro, per data)
     [["Spese fisse", fisseDi(l)], ["Spese variabili", variabiliDi(l)]].forEach(([titolo, xs]) => {
       if (!xs.length) return;
-      const h = el("div", "gruppo-h"); h.appendChild(el("h3", "", titolo + " · " + xs.length)); h.appendChild(el("span", "mono", soldi(centDi(xs)))); box.appendChild(h);
+      const h = el("div", "gruppo-h"); h.appendChild(el("h3", "", titolo + " · " + xs.length));
+      // accanto al totale: quanto resta da pagare con bonifico e con cash
+      const d = el("div", "gh-d"), c = daPagareCome(xs);
+      if (c.bonifico || c.cash || c.altro) d.appendChild(el("small", "", "da pagare"));
+      if (c.bonifico) d.appendChild(el("span", "metodo bonifico mono", "Bonifico " + soldi(c.bonifico)));
+      if (c.cash) d.appendChild(el("span", "metodo cash mono", "Cash " + soldi(c.cash)));
+      if (c.altro) d.appendChild(el("span", "metodo vuoto mono", "Da scegliere " + soldi(c.altro)));
+      h.appendChild(d); h.appendChild(el("span", "mono gh-t", "Totale " + soldi(centDi(xs)))); box.appendChild(h);
       const s = el("div", "serata");
       xs.sort((a, b) => b.data.localeCompare(a.data) || b.cent - a.cent).forEach((x) => s.appendChild(rigaSpesa(x)));
       box.appendChild(s);
