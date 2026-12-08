@@ -39,7 +39,9 @@ Spese di Zona Calda: `chi` = chi l'ha anticipata (Giordano o David, `ZC_SOCI`; l
 Tutte le spese (fisse, variabili, anticipate): toccando "Da pagare" o "Anticipata" si sceglie Bonifico o Contanti (`come`) e diventa
 pagata (l'anticipata anche ripresa); anche nel modulo ("Cash o bonifico"); riepilogo "Stato" diviso così. Accanto allo stato
 c'è l'etichetta Cash/Bonifico (`come`: "contanti"|"bonifico"), che si sceglie anche da pagare toccandola; con il modo già scelto
-"Da pagare" segna pagata subito senza chiedere.
+"Da pagare" segna pagata subito senza chiedere. Accanto al totale di fisse e variabili (e nel riquadro "Da pagare") quanto resta da
+pagare con bonifico, cash e da scegliere (`daPagareCome`). Le cifre dei riquadri non vanno mai a capo: si rimpiccioliscono
+(container query, `--n` = caratteri); importi sempre col punto delle migliaia.
 Incassi di Zona Calda (`incassi`: serata, cent, metodo "pos"|"cash", cat, nota): dentro la serata pulsante "Aggiungi incasso",
 riquadri Incassi (POS/Cash) e Utile (incassi − spese), elenco prima delle spese; nei Conti il cash che resta dopo gli anticipi.
 In "Tutte le serate": incassi e utile totali e "Incassi per serata". Dentro una serata c'è anche il "+" tondo fisso in basso a
