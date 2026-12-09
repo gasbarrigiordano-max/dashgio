@@ -73,6 +73,9 @@ Giorno saltato (`giornoSaltato`): se l'ultimo giorno di allenamento del programm
 allenamento salvato, nella scheda di oggi (e nell'allenamento aperto) compare "Hai saltato …" con un menu per ogni suo muscolo
 che oggi non c'è (già scelto il primo esercizio in uso): "Aggiungili" li mette in fondo all'allenamento (`recupero` = data
 saltata, etichetta "recupero di martedì"); "No, grazie" vale per oggi (`localStorage pal:recupero:AAAA-MM-GG`).
+Stand-by (infortunio): spunta per ogni esercizio nel muscolo in Programma (`e.pausa`). Un esercizio in stand-by non è "in uso"
+(`inUso` lo esclude): non entra nell'allenamento, nella proposta del bimestre né nel recupero; resta in fondo all'elenco e
+l'import della scheda pesi lo lascia in stand-by.
 
 Mezzi: "Pagamento a rate" (numero rate + servizio) anche nei moduli con "Pagato con" che creano una spesa (cambio pezzi/gomme,
 tagliando, manutenzione, bollo, assicurazione, revisione, carrello, dotazioni; non i rifornimenti; le Spese l'avevano già):
