@@ -335,7 +335,7 @@ nav button.on{color:var(--acc)}
   /* due colonne: menu laterale largo quanto la voce più lunga + contenuto. Il menu è nel flusso della pagina,
      quindi il contenuto parte sempre dopo di lui (anche quando il carattere arriva in ritardo e il menu si allarga) */
   body{max-width:none;margin:0;padding:0 0 40px;display:grid;grid-template-columns:max-content minmax(0,1fr);grid-template-rows:auto 1fr;align-items:start}
-  .mast,main{max-width:1200px;margin:0 auto;width:100%;grid-column:2;box-sizing:border-box;transition:max-width .55s cubic-bezier(.3,.85,.3,1)}
+  .mast,main{max-width:1700px;margin:0 auto;width:100%;grid-column:2;box-sizing:border-box;transition:max-width .55s cubic-bezier(.3,.85,.3,1)}
   /* Mensile e altre schermate con molti dati: tutta la larghezza e più righe della tabella senza scorrere */
   html.largo .mast,html.largo main{max-width:100%}
   .mast{grid-row:1} main{grid-row:2}
@@ -3540,7 +3540,7 @@ function importJSON(f){ if(!f) return; const r=new FileReader(); r.onload=()=>{ 
 /* ============ SHEET ============ */
 function sheet(h){ $('sheet').innerHTML = `<button class="sheet-x" onclick="closeSheet()" aria-label="Chiudi">✕</button>` + h; $('ov').classList.add('on'); }
 function closeSheet(){ $('ov').classList.remove('on'); ritornoCella = null; }
-$('ov').addEventListener('click',e=>{ if(e.target.id==='ov') closeSheet(); });
+// toccando fuori dal foglio non si chiude (si perdeva quello che si stava scrivendo): solo ✕, Annulla o Salva
 
 /* ============ ACCESSO: email/password → passphrase → dati ============ */
 const LOGO = '<svg viewBox="68 68 476 476" aria-hidden="true"><defs><linearGradient id="bil-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#46b886"/><stop offset="1" stop-color="#1b7d57"/></linearGradient></defs><path class="b-bg" d="M172.1 68H439.9C497.4 68 544 114.6 544 172.1V439.9C544 497.4 497.4 544 439.9 544H172.1C114.6 544 68 497.4 68 439.9V172.1C68 114.6 114.6 68 172.1 68Z"/><path class="b-fg" d="M203.7 211.2H408.3C431.9 211.2 451 230.3 451 253.9V367.4C451 391 431.9 410.1 408.3 410.1H203.7C180.1 410.1 161 391 161 367.4V253.9C161 230.3 180.1 211.2 203.7 211.2Z"/><path class="b-st" fill="none" stroke-width="26" stroke-linejoin="round" transform="matrix(.929687 0 0 .929687 68 68)" d="M130 154L330 112C335.8 110.8 341.9 112.1 346.8 115.5C351.7 118.9 355 124.1 356 130L360 154"/><path class="b-cl" d="M381.3 278.1H446.4C464.4 278.1 478.9 292.7 478.9 310.6C478.9 328.6 464.4 343.2 446.4 343.2H381.3C363.3 343.2 348.8 328.6 348.8 310.6C348.8 292.7 363.3 278.1 381.3 278.1Z"/><circle class="b-dot" cx="382.2" cy="310.6" r="13"/></svg>';

@@ -81,3 +81,7 @@ Mezzi: "Pagamento a rate" (numero rate + servizio) anche nei moduli con "Pagato 
 tagliando, manutenzione, bollo, assicurazione, revisione, carrello, dotazioni; non i rifornimenti; le Spese l'avevano già):
 `pagRateCampi`, `pagGet`/`pagSet` → `installments`, `installmentCount`, `installmentService` sulla scheda e sulla spesa. Bilancio
 ne fa un piano rate (importo ÷ rate, prima rata un mese dopo), anche per una spesa già importata e messa a rate dopo.
+
+Finestre e fogli (Dashboard, Bilancio, Palestra, Lavoro, Locali, Mezzi) non si chiudono toccando fuori: solo ✕, Annulla o
+Salva (si chiudevano per sbaglio). Larghezza: Panoramica fino a 1680 px, dentro un'app la scheda fino a 2200 px; Bilancio
+(schermo largo) fino a 1700 px.
