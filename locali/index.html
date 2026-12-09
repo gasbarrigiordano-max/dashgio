@@ -746,7 +746,20 @@
     });
   }
 
+  // ridisegnando la stessa schermata (stesso locale, stessa serata: per esempio dopo "Pagata" o Cash/Bonifico su una spesa in
+  // fondo) la pagina resta dov'era: svuotare e riempire gli elenchi la faceva saltare in alto
+  let ultimaSchermata = "";
   function disegna() {
+    const y = window.scrollY, prima = ultimaSchermata, b = document.body;
+    // mentre si svuotano e riempiono gli elenchi la pagina non si accorcia (Safari la riportava in cima)
+    b.style.minHeight = document.documentElement.scrollHeight + "px";
+    try { disegnaTutto(); } finally { ultimaSchermata = corrente + "|" + zcSel; }
+    if (prima !== ultimaSchermata) { b.style.minHeight = ""; return; } // schermata cambiata: si parte da dove si è
+    const torna = () => { if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y, behavior: "instant" }); };
+    torna();
+    requestAnimationFrame(() => { b.style.minHeight = ""; torna(); });
+  }
+  function disegnaTutto() {
     disegnaNav();
     const isAll = corrente === "all";
     const v = isAll ? null : trova(corrente);
