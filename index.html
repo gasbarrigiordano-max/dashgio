@@ -227,6 +227,20 @@ body.in-app{overflow:hidden}
 body.pulito a[href="locali/"], body.pulito .solo-prima{display:none !important}
 .app-vista iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:none;background:transparent}
 .app-vista iframe.on{display:block}
+/* doppia scheda (schermo largo): l'app in vista a sinistra, quella scelta a destra; Bilancio la segue (dimensiona) */
+body.doppia .app-vista iframe.on{right:auto;width:calc(50% - 8px)}
+body.doppia .app-vista iframe.destra{display:block;left:auto;right:0;width:calc(50% - 8px)}
+body.doppia .app-vista::after{content:'';position:absolute;top:18px;bottom:18px;left:calc(50% - 1px);width:2px;border-radius:2px;background:rgba(255,255,255,.18);pointer-events:none}
+#b-doppia[aria-pressed="true"]{background:#fff;color:#1d1a18}
+body:not(.in-app) #b-doppia{display:none}
+@media (max-width:1279px){ #b-doppia{display:none !important} }
+.menu-doppia{position:fixed;z-index:60;min-width:230px;padding:8px;border-radius:18px;background:rgba(30,20,14,.94);border:1px solid rgba(255,255,255,.18);box-shadow:0 18px 40px rgba(0,0,0,.45);display:none;flex-direction:column;gap:4px}
+.menu-doppia.on{display:flex}
+.menu-doppia small{color:rgba(255,255,255,.6);font-size:11.5px;font-weight:700;padding:6px 10px 4px}
+.menu-doppia button{all:unset;cursor:pointer;padding:9px 12px;border-radius:12px;color:#fff;font-size:13.5px;font-weight:700}
+.menu-doppia button:hover,.menu-doppia button:focus-visible{background:rgba(255,255,255,.12)}
+.menu-doppia button[aria-current="true"]{background:#F2711C}
+.menu-doppia .via{color:#ffb3a1;border-top:1px solid rgba(255,255,255,.12);border-radius:0 0 12px 12px;margin-top:4px}
 #bil.in-vista{opacity:1;pointer-events:auto;z-index:6;border-radius:28px;transform:none}
 body.tastiera .app-vista, body.tastiera #bil.in-vista{z-index:13} /* tastiera aperta: l'app copre la barra in alto (più spazio per scrivere) */
 
@@ -401,6 +415,7 @@ main{container-type:inline-size}
     <button class="p" type="button" onclick="apriImpostazioni()" aria-label="Impostazioni"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Impostazioni</button>
   </div>
   <div class="grp">
+    <button class="t" type="button" id="b-doppia" onclick="menuDoppia(event)" aria-label="Doppia scheda: due app affiancate" aria-pressed="false" title="Doppia scheda"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16"/></svg></button>
     <button class="t" type="button" id="occhio" onclick="nascondiCifre()" aria-label="Nascondi le cifre" aria-pressed="false"><svg class="aperto" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="chiuso" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6C3.9 8.4 2 12 2 12s3.6 7 10 7a9.8 9.8 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>
     <button class="t" type="button" onclick="apriCalendario()" aria-label="Calendario"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>
     <button class="t" type="button" onclick="apriCalendario()" aria-label="Scadenze dei prossimi 7 giorni"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><b id="nbadge" hidden></b></button>
@@ -424,6 +439,7 @@ main{container-type:inline-size}
 </nav>
 
 <section class="app-vista glass" id="app-vista" aria-label="App"></section>
+<div class="menu-doppia" id="menu-doppia" role="menu" aria-label="Doppia scheda"></div>
 
 <main class="glass">
   <div class="head">
@@ -1591,7 +1607,7 @@ function precarica(lista){
 /* Versione del sito (versione.json, da cambiare a ogni pubblicazione): sull'iPhone la Dashboard aperta dalla schermata Home
    e le app dentro le cornici restavano quelle vecchie in memoria. Le app si aprono con ?v=versione (pagine sempre nuove) e,
    se sul sito c'è una versione diversa da questa, la Dashboard si ricarica da sola. */
-const VERSIONE = '2026-12-09c';
+const VERSIONE = '2026-12-09d';
 const conVersione = u => { const [base, h] = String(u).split('#'); return base + (base.includes('?') ? '&' : '?') + 'v=' + VERSIONE + (h !== undefined ? '#' + h : ''); };
 async function controllaVersione(){
   try {
@@ -1620,14 +1636,19 @@ function dimensiona(){
   const sotto = tel() ? 8 + sabPx() : 18; // sul telefono, dentro un'app, il dock in basso si nasconde; l'app finisce sopra la barra dell'iPhone
   // sul telefono il riquadro è fisso allo schermo (CSS): niente altezza calcolata, così la pagina non può scorrere
   box.style.height = tel() ? '' : Math.max(320, innerHeight - box.getBoundingClientRect().top - sotto) + 'px';
-  if(vista === 'bilancio'){
-    const r = box.getBoundingClientRect(), k = tel() ? SCALA_TEL : 1; bil.style.inset = 'auto';
-    Object.assign(bil.style, {left: r.left + 'px', top: r.top + 'px', width: r.width / k + 'px', height: r.height / k + 'px', transform: k < 1 ? `scale(${k})` : '', transformOrigin: '0 0'});
+  const lato = vista === 'bilancio' ? (doppiaAttiva() ? 'sx' : 'tutto') : doppiaAttiva() && doppia === 'bilancio' ? 'dx' : '';
+  if(lato){
+    const r = box.getBoundingClientRect(), k = tel() ? SCALA_TEL : 1, mezza = (r.width - 16) / 2; bil.style.inset = 'auto';
+    const left = lato === 'dx' ? r.left + mezza + 16 : r.left, width = lato === 'tutto' ? r.width : mezza;
+    Object.assign(bil.style, {left: left + 'px', top: r.top + 'px', width: width / k + 'px', height: r.height / k + 'px', transform: k < 1 ? `scale(${k})` : '', transformOrigin: '0 0'});
   }
 }
 function liberaBil(){ bil.classList.remove('in-vista'); bil.title = 'Bilancio (in background)'; ['inset','left','top','width','height','transform','transformOrigin'].forEach(k => bil.style[k] = ''); }
 function mostraVista(v, extra = ''){
+  const prima = vista;
   vista = PERCORSI[v] && !(v === 'locali' && PULITO()) ? v : 'panoramica';
+  // l'app che era a destra passa a sinistra: a destra va quella di prima (si scambiano)
+  if(doppia && vista === doppia){ doppia = PERCORSI[prima] ? prima : ''; salvaPref('dg:doppia', doppia || null); }
   chiudiPannello(); if($('sblocco').classList.contains('on')) chiudiSblocco();
   document.body.classList.toggle('in-app', vista !== 'panoramica');
   { const l = vista !== 'panoramica' ? largoDi(vista) : {si: false, px: 0}; applicaLargo(l.si, l.px); }
@@ -1637,10 +1658,11 @@ function mostraVista(v, extra = ''){
   Object.entries(frames).forEach(([k, f]) => f.classList.toggle('on', k === vista));
   liberaBil();
   Moto.aggiorna(); // la barra in alto e il dock cambiano forma: le pillole si rimettono al loro posto
+  disponiDoppia();
   if(vista === 'panoramica'){ Moto.entra(document.querySelector('main')); Moto.entra(document.querySelector('aside')); if(pronto){ leggi(); leggiLavoro(); leggiPalestra(); } return; }
   scrollTo(0, 0); // dalla panoramica scorsa in giù: l'app parte sotto la barra, non nascosta dietro
   if(vista === 'bilancio'){
-    bil.classList.add('in-vista'); bil.removeAttribute('aria-hidden'); bil.tabIndex = 0; bil.title = 'Bilancio'; dimensiona();
+    bil.classList.add('in-vista'); bil.removeAttribute('aria-hidden'); bil.tabIndex = 0; bil.title = 'Bilancio'; disponiDoppia(); dimensiona();
     // bilancio/#passphrase e #impostazioni: la finestra giusta di Bilancio
     if(/#(passphrase|impostazioni)/.test(extra)){ try { W().openSettings(); if(extra.includes('passphrase')) W().openPass(); } catch(e){} }
     entraApp(bil);
@@ -1648,13 +1670,44 @@ function mostraVista(v, extra = ''){
     return;
   }
   bil.setAttribute('aria-hidden', 'true'); bil.tabIndex = -1;
-  const nuovo = !frames[vista], f = frameDi(vista, extra); f.classList.add('on'); dimensiona();
+  const nuovo = !frames[vista], f = frameDi(vista, extra); f.classList.add('on'); disponiDoppia(); dimensiona();
   // palestra/?t=abbo: la scheda giusta anche se la Palestra è già aperta
   const t = new URLSearchParams((extra.split('#')[0] || '').replace(/^\?/, '')).get('t');
   if(t && !nuovo){ try { f.contentWindow.vaiScheda(t); } catch(e){} }
   if(!nuovo) entraApp(f);
   if(vista === 'mezzi' && !nuovo) avvisaMezzi(); // le spese dei mezzi possono essere arrivate da Bilancio
 }
+/* ---- Doppia scheda (schermo largo, dentro un'app): a sinistra l'app in vista, a destra quella scelta (doppia) ----
+   Si sceglie col pulsante in alto a destra; dalla barra si cambia quella di sinistra (scegliendo quella di destra si scambiano).
+   Si ricorda (dg:doppia). Sotto 1280 px o nella Panoramica c'è una scheda sola. */
+let doppia = pref('dg:doppia', '') || '';
+const NOMI_APP = {bilancio:'Bilancio', mezzi:'Mezzi', palestra:'Palestra', lavoro:'Lavoro', locali:'Locali'};
+const doppiaAttiva = () => !!doppia && !!PERCORSI[doppia] && doppia !== vista && vista !== 'panoramica' && innerWidth >= 1280 && !(doppia === 'locali' && PULITO());
+function disponiDoppia(){
+  const on = doppiaAttiva();
+  document.body.classList.toggle('doppia', on);
+  $('b-doppia').setAttribute('aria-pressed', String(on));
+  Object.entries(frames).forEach(([k, f]) => f.classList.toggle('destra', on && k === doppia));
+  if(on && doppia === 'bilancio'){ bil.classList.add('in-vista'); bil.removeAttribute('aria-hidden'); bil.tabIndex = 0; bil.title = 'Bilancio'; }
+  else if(on && doppia !== 'bilancio'){ const nuovo = !frames[doppia], f = frameDi(doppia); f.classList.add('destra'); if(doppia === 'mezzi' && !nuovo) avvisaMezzi(); }
+  if(!on && vista !== 'bilancio') liberaBil();
+  dimensiona();
+}
+function menuDoppia(e){
+  const m = $('menu-doppia');
+  if(m.classList.contains('on')){ m.classList.remove('on'); return; }
+  const scelte = Object.keys(NOMI_APP).filter(k => k !== vista && !(k === 'locali' && PULITO()));
+  m.innerHTML = `<small>Accanto a ${esc(NOMI_APP[vista] || '')}</small>` + scelte.map(k => `<button type="button" role="menuitem" ${doppiaAttiva() && doppia === k ? 'aria-current="true"' : ''} onclick="scegliDoppia('${k}')">${esc(NOMI_APP[k])}</button>`).join('')
+    + (doppiaAttiva() ? `<button type="button" role="menuitem" class="via" onclick="scegliDoppia('')">Una scheda sola</button>` : '');
+  const r = e.currentTarget.getBoundingClientRect();
+  m.style.top = (r.bottom + 8) + 'px'; m.style.right = Math.max(8, innerWidth - r.right) + 'px';
+  m.classList.add('on'); m.querySelector('button').focus();
+}
+function scegliDoppia(k){ $('menu-doppia').classList.remove('on'); doppia = k; salvaPref('dg:doppia', k || null); if(!k) liberaBil(); mostraVista(vista); }
+// il menu (non le finestre) si chiude toccando altrove o con Esc
+document.addEventListener('click', e => { const m = $('menu-doppia'); if(m.classList.contains('on') && !m.contains(e.target) && !e.target.closest('#b-doppia')) m.classList.remove('on'); });
+document.addEventListener('keydown', e => { if(e.key === 'Escape') $('menu-doppia').classList.remove('on'); });
+addEventListener('resize', () => { if(document.body.classList.contains('in-app')) disponiDoppia(); });
 // un'app chiede di ricaricare (trascinata giù dall'alto): si ricarica tutta la Dashboard, che riapre la stessa app
 addEventListener('message', e => { if(e.origin === location.origin && e.data && e.data.tipo === 'ricarica' && Object.values(frames).concat(bil).some(f => f.contentWindow === e.source)) location.reload(); });
 // Bilancio ha scritto una spesa nella lista di un mezzo: Mezzi (se è già aperto) la rilegge

@@ -85,3 +85,7 @@ ne fa un piano rate (importo ÷ rate, prima rata un mese dopo), anche per una sp
 Finestre e fogli (Dashboard, Bilancio, Palestra, Lavoro, Locali, Mezzi) non si chiudono toccando fuori: solo ✕, Annulla o
 Salva (si chiudevano per sbaglio). Larghezza: Panoramica fino a 1680 px, dentro un'app la scheda fino a 2200 px; Bilancio
 (schermo largo) fino a 1700 px.
+Doppia scheda (Dashboard, schermo ≥1280 px, dentro un'app): pulsante in alto a destra (`#b-doppia`) → menu con le altre app;
+a sinistra l'app in vista, a destra quella scelta (`doppia`, ricordata in `dg:doppia`). Dalla barra si cambia quella di
+sinistra; scegliendo quella di destra si scambiano. Bilancio (iframe `bil`, posizionato da `dimensiona`) può stare a sinistra o a
+destra. "Una scheda sola" la chiude; nella Panoramica e su schermi stretti c'è una scheda sola.
