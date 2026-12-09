@@ -73,7 +73,8 @@ dell'altro, e così via (Dorso 1, Tricipiti 1, Dorso 2, Tricipiti 2…); quelli 
 Giorno saltato (`giornoSaltato`): se l'ultimo giorno di allenamento del programma prima di oggi (entro 7 giorni) non ha un
 allenamento salvato, nella scheda di oggi (e nell'allenamento aperto) compare "Hai saltato …" con un menu per ogni suo muscolo
 che oggi non c'è (già scelto il primo esercizio in uso): "Aggiungili" li mette in fondo all'allenamento (`recupero` = data
-saltata, etichetta "recupero di martedì"); "No, grazie" vale per oggi (`localStorage pal:recupero:AAAA-MM-GG`).
+saltata, etichetta "recupero di martedì"); "No, grazie" vale per oggi (`localStorage pal:recupero:AAAA-MM-GG` = "no").
+Il consiglio sparisce solo mentre i suoi esercizi sono nell'allenamento aperto o se quello di oggi è salvato: annullato, torna.
 Stand-by (infortunio): spunta per ogni esercizio nel muscolo in Programma (`e.pausa`). Un esercizio in stand-by non è "in uso"
 (`inUso` lo esclude): non entra nell'allenamento, nella proposta del bimestre né nel recupero; resta in fondo all'elenco e
 l'import della scheda pesi lo lascia in stand-by.

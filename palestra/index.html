@@ -530,8 +530,9 @@ function giornoSaltato(){
 const chiaveRecupero = () => 'pal:recupero:' + oggiISO();
 function recuperoDaProporre(){
   const r = giornoSaltato(); if (!r) return null;
-  try { if (localStorage.getItem(chiaveRecupero())) return null; } catch(e){}
+  try { if (localStorage.getItem(chiaveRecupero()) === 'no') return null; } catch(e){} // solo "No, grazie" lo nasconde per oggi
   if (P.inCorso && P.inCorso.esercizi.some(x => x.recupero === r.d)) return null;
+  if (P.sessioni.some(x => x.d === oggiISO() && String(x.schedaId || '').startsWith('prog:'))) return null; // oggi già salvato
   return r;
 }
 function boxRecupero(){
@@ -554,7 +555,8 @@ function aggiungiRecupero(){
   if (!P.inCorso) return;
   const nuovi = scelti.filter(({e}) => !P.inCorso.esercizi.some(x => chiave(x.nome) === chiave(e.nome))).map(({e, id}) => ({...esercizioDi(e, id), recupero: r.d}));
   P.inCorso.esercizi.push(...nuovi);
-  try { localStorage.setItem(chiaveRecupero(), 'fatto'); } catch(e){}
+  // niente segno "fatto": se l'allenamento viene annullato (non salvato) il consiglio torna; sparisce solo finché gli esercizi
+  // sono nell'allenamento aperto o quando quello di oggi è salvato
   salva('inCorso'); tab = 'oggi'; disegna();
   toast(nuovi.length ? `Aggiunti ${nuovi.length === 1 ? '1 esercizio' : nuovi.length + ' esercizi'} di ${giornoLungo(r.d)}` : 'Erano già nell\'allenamento');
 }
