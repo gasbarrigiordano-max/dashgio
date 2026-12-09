@@ -51,7 +51,7 @@ a{color:var(--acc-soft)}a:hover{color:#ffd2b0}
 button{font:inherit;color:inherit}
 .mono{font-family:'JetBrains Mono',ui-monospace,monospace}
 .glass{background:var(--glass);-webkit-backdrop-filter:blur(26px) saturate(140%);backdrop-filter:blur(26px) saturate(140%);border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08)}
-.wrap{max-width:1440px;transition:max-width .55s cubic-bezier(.3,.85,.3,1);margin:0 auto;padding:calc(20px + var(--sat)) 20px 18px;display:flex;flex-wrap:wrap;gap:16px;align-items:stretch}
+.wrap{max-width:1680px;transition:max-width .55s cubic-bezier(.3,.85,.3,1);margin:0 auto;padding:calc(20px + var(--sat)) 20px 18px;display:flex;flex-wrap:wrap;gap:16px;align-items:stretch}
 
 /* barra delle sezioni */
 nav{border-radius:26px;padding:14px 10px;display:flex;flex-direction:column;align-items:center;gap:10px;flex:0 0 auto;align-self:flex-start;position:sticky;top:20px;z-index:10} /* sopra i riquadri: i nomi dei pulsanti non finiscono sotto */
@@ -220,6 +220,7 @@ a.tile:hover{transform:translateY(-3px);color:var(--tile-ink)}
 @media (prefers-reduced-motion:reduce){ .wrap{transition:none} }
 .app-vista{display:none;flex:999 1 560px;min-width:0;border-radius:28px;overflow:hidden;position:relative;height:calc(100vh - 40px - var(--sat))}
 body.in-app .app-vista{display:block}
+body.in-app .wrap{max-width:2200px} /* dentro un'app la scheda usa quasi tutto lo schermo (niente fasce vuote ai lati) */
 body.in-app main, body.in-app aside, body.in-app .seg{display:none}
 body.in-app{overflow:hidden}
 /* dopo "Cancella": Locali non c'è più, e nemmeno il pulsante */
@@ -490,17 +491,17 @@ main{container-type:inline-size}
   <a class="on" href="#">Panoramica</a><a href="bilancio/">Bilancio</a><a class="giornale-link" href="#">Mezzi</a><a href="palestra/">Palestra</a>
 </div>
 
-<div class="pannello" id="p-cal" onclick="if(event.target===this) chiudiPannello()"><div class="box glass" role="dialog" aria-modal="true" aria-labelledby="calv-tit">
+<div class="pannello" id="p-cal"><div class="box glass" role="dialog" aria-modal="true" aria-labelledby="calv-tit">
   <div class="pann-h"><h2 id="calv-tit">Calendario</h2><div style="display:flex;gap:6px"><button type="button" aria-label="Mese precedente" onclick="calSposta(-1)">‹</button><button type="button" aria-label="Questo mese" onclick="calSposta(-calOff)" style="width:auto;padding:0 12px;font-size:12px;font-weight:700">Oggi</button><button type="button" aria-label="Mese successivo" onclick="calSposta(1)">›</button><button type="button" aria-label="Chiudi" onclick="chiudiPannello()">✕</button></div></div>
   <div class="calv" id="calv"></div>
   <div class="leg-c"><span><i style="background:rgba(242,113,28,.6)"></i>Bilancio</span><span><i style="background:rgba(70,160,190,.7)"></i>Mezzi</span><span><i style="background:rgba(160,120,230,.7)"></i>Palestra</span><span><i style="background:var(--goo)"></i>Google</span></div>
   <div class="giorno-sel" id="calv-giorno"></div>
 </div></div>
- <div class="pannello" id="p-ev" style="z-index:45" onclick="if(event.target===this) chiudiEvento()"><div class="box glass stretto" role="dialog" aria-modal="true" aria-labelledby="ev-tit">
+ <div class="pannello" id="p-ev" style="z-index:45"><div class="box glass stretto" role="dialog" aria-modal="true" aria-labelledby="ev-tit">
   <div class="pann-h"><h2 id="ev-tit">Evento</h2><button type="button" aria-label="Chiudi" onclick="chiudiEvento()">✕</button></div>
   <div id="ev-corpo"></div>
 </div></div>
-<div class="pannello" id="p-imp" onclick="if(event.target===this) chiudiPannello()"><div class="box glass stretto" role="dialog" aria-modal="true" aria-labelledby="imp-tit">
+<div class="pannello" id="p-imp"><div class="box glass stretto" role="dialog" aria-modal="true" aria-labelledby="imp-tit">
   <div class="pann-h"><h2 id="imp-tit">Impostazioni</h2><button type="button" aria-label="Chiudi" onclick="chiudiPannello()">✕</button></div>
   <div id="imp-corpo"></div>
 </div></div>
@@ -1590,7 +1591,7 @@ function precarica(lista){
 /* Versione del sito (versione.json, da cambiare a ogni pubblicazione): sull'iPhone la Dashboard aperta dalla schermata Home
    e le app dentro le cornici restavano quelle vecchie in memoria. Le app si aprono con ?v=versione (pagine sempre nuove) e,
    se sul sito c'è una versione diversa da questa, la Dashboard si ricarica da sola. */
-const VERSIONE = '2026-12-09b';
+const VERSIONE = '2026-12-09c';
 const conVersione = u => { const [base, h] = String(u).split('#'); return base + (base.includes('?') ? '&' : '?') + 'v=' + VERSIONE + (h !== undefined ? '#' + h : ''); };
 async function controllaVersione(){
   try {
@@ -1681,7 +1682,7 @@ function applicaLargo(si, px){
   const w = document.querySelector('.wrap');
   if(!si || innerWidth < 1600 || vista === 'panoramica'){ w.style.maxWidth = ''; return; }
   const bordi = w.getBoundingClientRect().width - $('app-vista').getBoundingClientRect().width;
-  w.style.maxWidth = Math.min(innerWidth, Math.max(1440, Math.ceil((px || innerWidth) + bordi))) + 'px';
+  w.style.maxWidth = Math.min(innerWidth, Math.max(2200, Math.ceil((px || innerWidth) + bordi))) + 'px';
 }
 addEventListener('resize', () => { if(largoOra.si) applicaLargo(largoOra.si, largoOra.px); });
 // mentre la scheda si allarga o si stringe, Bilancio (posizionato a mano) la segue

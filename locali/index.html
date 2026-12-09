@@ -1257,7 +1257,7 @@
 
   // --- finestre
   document.querySelectorAll("[data-chiudi]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
-  document.querySelectorAll("dialog").forEach((d) => d.addEventListener("click", (e) => { if (e.target === d) d.close(); }));
+  // toccando fuori dalla finestra non si chiude più (si chiudeva per sbaglio): solo ✕, Annulla o Salva
 
   // aggiungi o modifica un tavolo
   let inModifica = null;
