@@ -558,6 +558,7 @@ html.incorporata .card,html.incorporata .seg,html.incorporata .mx-wrap,html.inco
   <button data-t="carte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 9.5h19"/><circle cx="16.5" cy="15" r="1.2"/><circle cx="18.8" cy="15" r="1.2"/></svg>Carte</button>
   <button data-t="abbo" class="wide-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15"/><path d="M4 20v-5h5"/></svg>Abbonamenti</button>
   <button data-t="inv" class="wide-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Investimenti</button>
+  <button data-t="vacanze" class="wide-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V11"/><path d="M12 11C9 7 4 7 3 9c3-1 6 0 9 2z"/><path d="M12 11c3-4 8-4 9-2-3-1-6 0-9 2z"/><path d="M12 11c-1-4-4-6-6-6 2 1 4 3 6 6zM12 11c1-4 4-6 6-6-2 1-4 3-6 6z"/><path d="M5 21h14"/></svg>Vacanze</button>
   <button data-t="tasse" class="wide-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h7M9 16h5"/></svg>Tasse</button>
   <button data-t="altro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>Altro</button>
 </nav>
@@ -618,7 +619,7 @@ const kdb = {
    Salvataggio ottimistico: lo stato in memoria cambia subito, l'invio parte dopo 400 ms
    e solo per le sezioni modificate, con nuovi tentativi se la rete manca. */
 const KEY = 'bilancio:v1';
-const SEZ = ['tx','conti','rate','inv','trading','carte','servizi','opz','storico','abbo'];
+const SEZ = ['tx','conti','rate','inv','trading','carte','servizi','opz','storico','abbo','vacanze'];
 const localStore = {
   get(){ try{ const r = localStorage.getItem(KEY); return r ? JSON.parse(r) : null; }catch(e){ return null; } },
   set(v){ try{ localStorage.setItem(KEY, JSON.stringify(v)); }catch(e){} },
@@ -685,7 +686,7 @@ const cloud = {
   // dopo un salvataggio con sezioni sospese: conferma (solo con l'app davanti); se no, si torna ai dati del cloud
   async chiediSospese(){
     if(!this.sospese || !this.sospese.length || this.chiedendo || document.visibilityState!=='visible') return;
-    const nomi = {tx:'movimenti', conti:'conti', rate:'rate', inv:'investimenti', trading:'operazioni', carte:'carte', servizi:'servizi', opz:'impostazioni', storico:'foto mensili', abbo:'abbonamenti'};
+    const nomi = {tx:'movimenti', conti:'conti', rate:'rate', inv:'investimenti', trading:'operazioni', carte:'carte', servizi:'servizi', opz:'impostazioni', storico:'foto mensili', abbo:'abbonamenti', vacanze:'vacanze'};
     const conta = j => { try { const v = JSON.parse(j); return Array.isArray(v) ? v.length : Object.keys(v||{}).length; } catch(e){ return 0; } };
     const righe = this.sospese.map(k=>`${nomi[k]||k}: da ${conta(this.last[k])} a ${conta(JSON.stringify(this.v[k]))}`);
     this.chiedendo = true;
@@ -1246,7 +1247,7 @@ function periodLabel(){ return ui.month==='all' ? `Anno ${ui.year}` : `${MESI[ui
    Spesa da riprendere (t.ripr): pagata per qualcun altro, soldi da riavere tutti → quota 0, non conta in contabilità
    (resta sulla carta / sul conto); i soldi ripresi sono rimborsi t:'rb' come sopra. */
 // inRate: acquisto pagato a rate in cui contano le singole rate ("Conta le rate come spesa"): l'acquisto non conta due volte
-const spesa = t => t.inRate ? 0 : t.quota!=null ? t.quota : t.amt;
+const spesa = t => t.inRate || t.vac ? 0 : t.quota!=null ? t.quota : t.amt; // t.vac: spesa di una vacanza, conta nel totale (vacTot)
 const rimborsi = t => S.tx.filter(x=>x.t==='rb' && x.gid===t.id);
 // vale per un movimento (amt) e per un piano rate creato dalla sezione Rate (tot)
 const daRicevere = t => t.quota!=null ? round2((t.tot ?? t.amt) - t.quota - sum(rimborsi(t).map(x=>x.amt))) : 0;
@@ -1269,8 +1270,8 @@ WIDE.addEventListener('change', ()=>showTab(ui.tab==='altro' && SUB.includes(ui.
 /* ============ NAV / PERIODO ============ */
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.t));
 Moto.pillola($('nav')); // l'evidenziazione della scheda scivola da una voce all'altra
-const SUB = ['rate','carte','abbo','inv','tasse'];      // sezioni disegnate nella vista di Altro
-const IN_ALTRO = ['mx','abbo','inv','tasse','trading'];   // su telefono stanno dentro Altro (Mensile ha la sua vista)
+const SUB = ['rate','carte','abbo','inv','tasse','vacanze'];      // sezioni disegnate nella vista di Altro
+const IN_ALTRO = ['mx','abbo','inv','tasse','vacanze','trading'];   // su telefono stanno dentro Altro (Mensile ha la sua vista)
 function showTab(t){
   const wide = WIDE.matches;
   if(PULITO()){ // Investimenti e Trading non ci sono più
@@ -1281,7 +1282,7 @@ function showTab(t){
   segnaPulito();
   if(SUB.includes(t)) ui.altro = t;
   if(!wide){
-    if(t==='abbo' || t==='inv' || t==='tasse') t = 'altro';
+    if(t==='abbo' || t==='inv' || t==='tasse' || t==='vacanze') t = 'altro';
     else if(t==='altro'){ if((ui.altroTel||'mx')==='mx') t = 'mx'; else ui.altro = ui.altroTel; } // riapre l'ultima voce usata
     if(t==='mx' || t==='altro') ui.altroTel = t==='mx' ? 'mx' : ui.altro;
   } else if(t==='altro') ui.altro = 'trading';
@@ -1291,8 +1292,8 @@ function showTab(t){
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+(SUB.includes(t)?'altro':t)));
   $('fab').classList.toggle('on', t==='home'||t==='mov'||t==='mx');
   $('chips').style.display = (t==='home'||t==='mov') ? 'flex' : 'none';
-  $('mast-title').textContent = {home:'Bilancio',mov:'Movimenti',mx:'Mensile',pat:'Patrimonio',rate:'Rate',carte:'Carte di credito',abbo:'Abbonamenti',inv:'Investimenti',tasse:'Tasse e imposte',altro:'Altro'}[t];
-  $('period-bar').style.display = (t==='pat' || SUB.includes(t) || (t==='altro' && ui.altro==='tasse')) ? 'none' : 'block'; // Tasse ha i suoi anni
+  $('mast-title').textContent = {home:'Bilancio',mov:'Movimenti',mx:'Mensile',pat:'Patrimonio',rate:'Rate',carte:'Carte di credito',abbo:'Abbonamenti',inv:'Investimenti',tasse:'Tasse e imposte',vacanze:'Vacanze',altro:'Altro'}[t];
+  $('period-bar').style.display = (t==='pat' || SUB.includes(t) || (t==='altro' && ['tasse','vacanze'].includes(ui.altro))) ? 'none' : 'block'; // Tasse ha i suoi anni
   render(); window.scrollTo(0,0);
   Moto.entra(document.querySelector('.view.on'));
   Moto.largo(t === 'mx', t === 'mx' ? larghezzaMensile() : 0); // il Mensile ha tante colonne: sugli schermi larghi la scheda si allarga quanto serve
@@ -1320,7 +1321,7 @@ function renderChips(){
 function render(){
   segnaPulito();
   renderChips();
-  ({home:renderHome, mov:renderMov, mx:renderMx, pat:renderPat, altro:renderAltro, rate:renderAltro, carte:renderAltro, abbo:renderAltro, inv:renderAltro, tasse:renderAltro})[ui.tab]();
+  ({home:renderHome, mov:renderMov, mx:renderMx, pat:renderPat, altro:renderAltro, rate:renderAltro, carte:renderAltro, abbo:renderAltro, inv:renderAltro, tasse:renderAltro, vacanze:renderAltro})[ui.tab]();
 }
 
 /* ---- Panoramica ---- */
@@ -1463,7 +1464,7 @@ function renderMovList(){
       <div class="mid"><b>${esc(t.sub)}</b><small>${esc(t.note)} · non è una spesa</small></div><b class="mono mut">-${eur(t.amt)}</b></div>`; return; }
     out += `<div class="tx" onclick="openTx('${t.id}')">
       ${t.abid && SRV_RE.some(([k,re])=>re.test(t.sub)) ? srvIcon(t.sub, 34) : t.det && window.logoAgenzia && logoAgenzia(t.det) ? `<img class="logo" src="${logoAgenzia(t.det)}" alt="">` : `<div class="dot" style="background:${c}22;color:${c}">${esc(t.cat[0]||'?')}</div>`}
-      <div class="mid"><b>${t.t==='rb'?'Rimborso · ':''}${esc([t.sub||t.cat, t.det].filter(Boolean).join(' · '))}</b><small>${esc([t.sub?t.cat:'', t.note.startsWith('Totale mensile')?'':t.note, pagLabel(t)?'💳 '+pagLabel(t):''].filter(Boolean).join(' · ')||(t.sub?'':'Totale mensile'))}</small>${t.ripr?`<small>↩ non conta · pagati ${eur(t.amt)} · ${daRicevere(t)>0?`da riprendere ${eur(daRicevere(t))}`:'ripresi tutti ✓'}</small>`:t.quota!=null?`<small>👥 pagati ${eur(t.amt)} · ${daRicevere(t)>0?`da ricevere ${eur(daRicevere(t))}`:'rimborsato'}</small>`:''}</div>
+      <div class="mid"><b>${t.t==='rb'?'Rimborso · ':''}${esc([t.sub||t.cat, t.det].filter(Boolean).join(' · '))}</b><small>${esc([t.sub?t.cat:'', t.note.startsWith('Totale mensile')?'':t.note, pagLabel(t)?'💳 '+pagLabel(t):''].filter(Boolean).join(' · ')||(t.sub?'':'Totale mensile'))}</small>${t.vac?`<small>🏝 ${esc((vacanze().find(v=>v.id===t.vac)||{}).nome||'vacanza')} · conta nel totale della vacanza: ${eur(t.amt)}</small>`:''}${t.ripr?`<small>↩ non conta · pagati ${eur(t.amt)} · ${daRicevere(t)>0?`da riprendere ${eur(daRicevere(t))}`:'ripresi tutti ✓'}</small>`:t.quota!=null?`<small>👥 pagati ${eur(t.amt)} · ${daRicevere(t)>0?`da ricevere ${eur(daRicevere(t))}`:'rimborsato'}</small>`:''}</div>
       <b class="mono ${t.t==='e'?'pos':t.t==='r'||t.t==='rb'?'mut':''}">${t.t==='e'||t.t==='rb'?'+':'-'}${eur(spesa(t))}</b></div>`;
   });
   $('mov-list').innerHTML = out;
@@ -1472,7 +1473,7 @@ function renderMovList(){
 /* ---- Mensile (come la tabella Contabilità di Numbers) ---- */
 // su telefono Altro raccoglie Mensile, Abbonamenti, Investimenti e Trading
 function altroSeg(cur){
-  return `<div class="seg" style="margin-bottom:14px">${[['mx','Mensile'],['abbo','Abbon.'],['inv','Invest.'],['tasse','Tasse'],['trading','Trading']].filter(([v])=>!(PULITO() && (v==='inv' || v==='trading'))).map(([v,l])=>
+  return `<div class="seg" style="margin-bottom:14px">${[['mx','Mensile'],['abbo','Abbon.'],['inv','Invest.'],['tasse','Tasse'],['vacanze','Vacanze'],['trading','Trading']].filter(([v])=>!(PULITO() && (v==='inv' || v==='trading'))).map(([v,l])=>
     `<button class="${cur===v?'on':''}" onclick="${v==='mx' ? "showTab('mx')" : `ui.altro='${v}';ui.altroTel='${v}';showTab('altro')`}">${l}</button>`).join('')}</div>`;
 }
 // su schermo largo la tabella del Mensile è alta quanto lo spazio che resta sotto i comandi: finisce dentro la scheda,
@@ -1998,7 +1999,7 @@ function crTotale(){
 
 /* ---- Altro: Rate / Investimenti / Trading ---- */
 function renderAltro(){
-  if(PULITO() && !['rate','abbo','carte','tasse'].includes(ui.altro)) ui.altro = 'abbo'; // Investimenti e Trading non ci sono più
+  if(PULITO() && !['rate','abbo','carte','tasse','vacanze'].includes(ui.altro)) ui.altro = 'abbo'; // Investimenti e Trading non ci sono più
 
   let body='';
   if(ui.altro==='rate'){
@@ -2011,6 +2012,8 @@ function renderAltro(){
     body = renderInv();
   } else if(ui.altro==='tasse'){
     body = renderTasse();
+  } else if(ui.altro==='vacanze'){
+    body = renderVacanze();
   } else {
     const m = ui.plMonth; const list = S.trading.filter(t=>+t.d.slice(0,4)===ui.year && +t.d.slice(5,7)-1===m).sort((a,b)=>a.d.localeCompare(b.d));
     const tot = sum(list.map(t=>t.v)); const mx = Math.max(1,...list.map(t=>Math.abs(t.v)));
@@ -2346,6 +2349,111 @@ const tasse = () => S.tx.filter(isTassa);
 const isAcconto = t => /acconto/i.test(t.det||'') && !/saldo/i.test(t.det||'');
 // anno d'imposta proposto: gli acconti valgono per l'anno in cui si pagano, il saldo per l'anno prima
 const annoProposto = (d, det) => /acconto/i.test(det||'') && !/saldo/i.test(det||'') ? +d.slice(0,4) : +d.slice(0,4)-1;
+/* ---- Vacanze: le spese di una vacanza giorno per giorno, poi un'unica spesa ----
+   S.vacanze = [{id, nome, dal, al, chiusa}]. Ogni spesa è un movimento t:'u' con vac = id della vacanza (cat 'Vacanze', sub = nome,
+   det = categoria): muove conto/carta come sempre ma non conta nelle uscite (spesa(t) = 0). Con "Fine vacanza" nasce il totale:
+   un movimento vacTot (id 'vac_<id>') alla data d'inizio (anche se la vacanza finisce il mese dopo), cat 'Vacanze', che conta
+   nelle uscite e non muove soldi (li hanno già mossi le singole spese). Cambiando le spese dopo, il totale si aggiorna (vacSync). */
+const CAT_VAC = 'Vacanze';
+const VAC_CATEGORIE = ['Alloggio','Ristoranti e cibo','Trasporti','Attività ed escursioni','Shopping','Spiaggia','Benzina e auto','Altro'];
+const vacanze = () => S.vacanze || (S.vacanze = []);
+const speseVac = id => S.tx.filter(t=>t.vac===id).sort((a,b)=>a.d.localeCompare(b.d));
+const totVac = id => round2(sum(speseVac(id).map(t=>t.amt)));
+function vacSync(id){
+  const v = vacanze().find(x=>x.id===id); if(!v) return;
+  const tid = 'vac_'+id, l = speseVac(id), t = S.tx.find(x=>x.id===tid);
+  if(!v.chiusa || !l.length){ if(t) S.tx = S.tx.filter(x=>x!==t); return; }
+  const o = {id:tid, t:'u', d:v.dal, amt:totVac(id), cat:CAT_VAC, sub:v.nome, note:`Totale vacanza · ${l.length} ${l.length===1?'spesa':'spese'} · dal ${fmtD(l[0].d)} al ${fmtD(l[l.length-1].d)}`, vacTot:id, carta:'', pag:'', conto:''};
+  if(t) Object.assign(t, o); else S.tx.push(o);
+}
+function renderVacanze(){
+  const l = vacanze().slice().sort((a,b)=>(a.chiusa?1:0)-(b.chiusa?1:0) || b.dal.localeCompare(a.dal));
+  const barre = righe => { const mx = Math.max(1,...righe.map(r=>r[1])); return righe.map(([k,v,n])=>`<div class="tx" style="cursor:default;display:block">
+      <div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(k)}</b><b class="mono">${eur(v)}</b></div>${n?`<small class="note" style="display:block;margin:2px 0 4px">${n}</small>`:''}
+      <div style="height:6px;border-radius:99px;background:var(--panel2);overflow:hidden;margin-top:4px"><div style="height:100%;width:${Math.max(2,v/mx*100)}%;background:var(--pos);border-radius:99px"></div></div></div>`).join(''); };
+  const scheda = v => {
+    const sp = speseVac(v.id), tot = totVac(v.id), aperta = !v.chiusa || ui.vacAperta===v.id, giorni = [...new Set(sp.map(t=>t.d))];
+    const perCat = (()=>{ const m = new Map(); sp.forEach(t=>{ const k=t.det||'Altro', x=m.get(k)||[0,0]; x[0]+=t.amt; x[1]++; m.set(k,x); }); return [...m].map(([k,[a,n]])=>[k,round2(a),n+(n===1?' spesa':' spese')]).sort((a,b)=>b[1]-a[1]); })();
+    const testa = `<div class="card" style="margin-bottom:10px;${v.chiusa?'':'border:1px solid var(--acc)'}" >
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;cursor:pointer" onclick="ui.vacAperta=ui.vacAperta==='${v.id}'?'':'${v.id}';render()">
+        <div style="min-width:0"><b style="font-size:17px">🏝 ${esc(v.nome)}</b><div class="note">${v.chiusa ? `${fmtD(v.dal)} – ${fmtD(v.al||v.dal)} · nella contabilità di ${MESI[+v.dal.slice(5,7)-1].toLowerCase()} ${v.dal.slice(0,4)}` : `in corso dal ${fmtD(v.dal)}`} · ${sp.length} ${sp.length===1?'spesa':'spese'}${giorni.length?` in ${giorni.length} ${giorni.length===1?'giorno':'giorni'}`:''}</div></div>
+        <b class="mono" style="font-size:20px;white-space:nowrap;flex:none">${eur(tot)}</b></div>`;
+    if(!aperta) return testa + '</div>';
+    return testa + `
+      ${v.chiusa ? '' : `<div class="grid2" style="margin-top:12px"><button class="btn" onclick="openVacSpesa('${v.id}')">+ Spesa</button><button class="btn ghost" onclick="fineVacanza('${v.id}')">Fine vacanza</button></div>`}
+      ${perCat.length ? `<h2 class="sec">Per categoria</h2>${barre(perCat)}` : ''}
+      ${giorni.length ? `<h2 class="sec">Giorno per giorno</h2>${giorni.slice().reverse().map(d=>{ const g = sp.filter(t=>t.d===d); return `<div class="note" style="display:flex;justify-content:space-between;margin:10px 2px 4px"><b style="color:var(--ink)">${fmtD(d)}</b><span class="mono">${eur(round2(sum(g.map(t=>t.amt))))}</span></div>`
+        + g.map(t=>`<div class="tx" onclick="openVacSpesa('${v.id}','${t.id}')"><div class="mid"><b>${esc(t.det||'Spesa')}</b><small>${esc([t.note, pagLabel(t)?'💳 '+pagLabel(t):''].filter(Boolean).join(' · '))}</small></div><b class="mono">-${eur(t.amt)}</b></div>`).join(''); }).join('')}` : `<p class="note" style="margin-top:10px">Nessuna spesa ancora: tocca "+ Spesa".</p>`}
+      <div class="grid2" style="margin-top:12px">${v.chiusa ? `<button class="btn ghost" onclick="riapriVacanza('${v.id}')">Riapri</button>` : ''}<button class="btn ghost" onclick="openVacanza('${v.id}')">Modifica</button></div></div>`;
+  };
+  return `<button class="btn" style="margin-bottom:12px" onclick="openVacanza()">+ Nuova vacanza</button>
+    ${l.map(scheda).join('') || '<div class="empty">Nessuna vacanza. Creane una (es. "Tenerife") e segna le spese di ogni giorno.</div>'}
+    <p class="note" style="margin-top:12px">Le spese della vacanza escono dal conto o dalla carta come sempre, ma nella contabilità non contano una per una: con "Fine vacanza" diventano un'unica spesa "${CAT_VAC}" nel mese in cui la vacanza è iniziata (anche se finisce il mese dopo). Qui resta il dettaglio di ogni spesa.</p>`;
+}
+function openVacanza(id){
+  const v = id ? vacanze().find(x=>x.id===id) : {nome:'', dal:today()};
+  sheet(`<h3>${id?'Modifica vacanza':'Nuova vacanza'}</h3>
+    <div class="f"><label>Nome</label><input id="va-n" value="${esc(v.nome)}" placeholder="es. Tenerife"></div>
+    <div class="f"><label>Inizio</label><input type="date" id="va-d" value="${v.dal}"></div>
+    <p class="note" style="margin:-4px 0 12px">Il totale va nella contabilità del mese d'inizio.</p>
+    <button class="btn" onclick="saveVacanza('${id||''}')">Salva</button>
+    ${id?`<button class="btn danger" style="margin-top:8px" onclick="delVacanza('${id}')">Elimina vacanza</button>`:''}
+    <button class="btn ghost" style="margin-top:8px" onclick="closeSheet()">Annulla</button>`);
+  if(!id) setTimeout(()=>$('va-n').focus(),120);
+}
+function saveVacanza(id){
+  const nome = $('va-n').value.trim(), dal = $('va-d').value;
+  if(!nome) return toast('Dai un nome alla vacanza'); if(!dal) return toast('Scegli il giorno d\'inizio');
+  let v = id && vacanze().find(x=>x.id===id);
+  if(v){ Object.assign(v, {nome, dal}); speseVac(v.id).forEach(t=>t.sub=nome); vacSync(v.id); }
+  else { v = {id:uid(), nome, dal, chiusa:false}; vacanze().push(v); }
+  ui.vacAperta = v.id; save(); closeSheet(); render(); toast('Vacanza salvata');
+}
+function delVacanza(id){
+  const sp = speseVac(id);
+  if(!confirm(sp.length ? `Eliminare la vacanza e le sue ${sp.length} spese (${eur(totVac(id))})? Gli importi tornano sui conti.` : 'Eliminare la vacanza?')) return;
+  sp.forEach(t=>applyPag(t,-1)); S.tx = S.tx.filter(t=>t.vac!==id && t.vacTot!==id); S.vacanze = vacanze().filter(x=>x.id!==id);
+  save(); closeSheet(); render(); toast('Vacanza eliminata');
+}
+function openVacSpesa(vid, id){
+  const v = vacanze().find(x=>x.id===vid); if(!v) return;
+  const t = id ? S.tx.find(x=>x.id===id) : {d: today() < v.dal ? v.dal : today(), amt:'', det:'', note:''};
+  sheet(`<h3>${id?'Spesa':'Nuova spesa'} · ${esc(v.nome)}</h3>
+    <div class="f"><input id="vs-a" class="amt" inputmode="decimal" placeholder="0,00 €" value="${t.amt===''?'':String(t.amt).replace('.',',')}"></div>
+    <div class="grid2">
+      <div class="f"><label>Giorno</label><input type="date" id="vs-d" value="${t.d}"></div>
+      <div class="f"><label>Categoria</label><input id="vs-c" list="vs-cl" value="${esc(t.det||'')}" placeholder="es. Ristoranti e cibo"><datalist id="vs-cl">${[...new Set([...VAC_CATEGORIE, ...S.tx.filter(x=>x.vac).map(x=>x.det).filter(Boolean)])].map(x=>`<option>${esc(x)}`).join('')}</datalist></div>
+    </div>
+    <div class="f"><label>Nota</label><input id="vs-n" value="${esc(t.note||'')}" placeholder="es. cena al porto"></div>
+    <div class="f"><label>Pagato con</label><select id="vs-k">${pagOptions(id ? pagValue(t) : (ui.lastPag||''))}</select></div>
+    <button class="btn" onclick="saveVacSpesa('${vid}','${id||''}')">Salva</button>
+    ${id?`<button class="btn danger" style="margin-top:8px" onclick="delTx('${id}')">Elimina</button>`:''}
+    <button class="btn ghost" style="margin-top:8px" onclick="closeSheet()">Annulla</button>`);
+  if(!id) setTimeout(()=>$('vs-a').focus(),120);
+}
+function saveVacSpesa(vid, id){
+  const v = vacanze().find(x=>x.id===vid); if(!v) return;
+  const amt = round2(num($('vs-a').value)), d = $('vs-d').value;
+  if(!amt) return toast('Inserisci l\'importo'); if(!d) return toast('Inserisci il giorno');
+  const o = {t:'u', d, amt, cat:CAT_VAC, sub:v.nome, det:$('vs-c').value.trim()||'Altro', note:$('vs-n').value.trim(), vac:vid, ...pagParse($('vs-k').value)};
+  const old = id && S.tx.find(x=>x.id===id);
+  if(old){ applyPag(old,-1); Object.assign(old,o); applyPag(old); } else { const t = {id:uid(), ...o}; S.tx.push(t); applyPag(t); }
+  ui.lastPag = $('vs-k').value; ui.vacAperta = vid; vacSync(vid);
+  save(); closeSheet(); render(); toast('Spesa salvata');
+}
+function fineVacanza(id){
+  const v = vacanze().find(x=>x.id===id); if(!v) return;
+  const sp = speseVac(id); if(!sp.length) return toast('Nessuna spesa da contabilizzare');
+  const mese = `${MESI[+v.dal.slice(5,7)-1].toLowerCase()} ${v.dal.slice(0,4)}`;
+  if(!confirm(`Fine vacanza "${v.nome}"?\n\nTotale ${eur(totVac(id))} (${sp.length} spese): diventa un'unica spesa "${CAT_VAC}" nella contabilità di ${mese}.`)) return;
+  v.chiusa = true; v.al = sp[sp.length-1].d < v.dal ? v.dal : sp[sp.length-1].d; vacSync(id);
+  ui.vacAperta = ''; save(); render(); toast(`Vacanza chiusa: ${eur(totVac(id))} in ${mese}`);
+}
+function riapriVacanza(id){
+  const v = vacanze().find(x=>x.id===id); if(!v) return;
+  if(!confirm(`Riaprire "${v.nome}"? Il totale esce dalla contabilità finché non premi di nuovo "Fine vacanza".`)) return;
+  v.chiusa = false; vacSync(id); ui.vacAperta = id; save(); render();
+}
 function renderTasse(){
   const anni = [...new Set([now.getFullYear(), ...tasse().map(txYear)])].sort((a,b)=>b-a);
   if(!anni.includes(ui.tasseAnno)) ui.tasseAnno = now.getFullYear();
@@ -2678,6 +2786,8 @@ function openTx(id, carta, pre){
   if(t.lav) return openDaLavoro(t);
   if(t.t==='rb') return openRimb(t.gid, t.id);
   if(t.imp!=null && id) return openTassa(id); // versamento di tasse: si apre il suo modulo
+  if(t.vac && id) return openVacSpesa(t.vac, id); // spesa di una vacanza
+  if(t.vacTot && id){ ui.vacAperta = t.vacTot; ui.altro = 'vacanze'; ui.altroTel = 'vacanze'; return showTab(WIDE.matches ? 'vacanze' : 'altro'); }
   const rp = t.rata ? S.rate.find(r=>r.id===t.rata) : null, lock = rp && rp.done>0;
   const rateOk = !t.rid && !t.pf && !t.abid; // movimenti nati da rate, PagoFlex o abbonamenti non si rateizzano
   const dec = x => x ? String(x).replace('.',',') : '';
@@ -2897,7 +3007,7 @@ function delTx(id){
   if(rb.length && !confirm(`Eliminare anche i ${rb.length} rimborsi ricevuti per questo acquisto (${eur(sum(rb.map(x=>x.amt)))})? Gli importi vengono tolti dai conti.`)) return;
   rb.forEach(x=>applyPag(x, -1));
   applyPag(t, -1); // restituisce l'importo al conto
-  S.tx=S.tx.filter(x=>x.id!==id && x.gid!==id); save(); closeSheet(); render(); toast('Eliminato'); tornaAllaCella(rit);
+  S.tx=S.tx.filter(x=>x.id!==id && x.gid!==id); if(t.vac) vacSync(t.vac); save(); closeSheet(); render(); toast('Eliminato'); tornaAllaCella(rit);
   mezziTogli([t]);
 }
 // rimborso ricevuto per un acquisto di gruppo: entra nel conto scelto, non è un'entrata
