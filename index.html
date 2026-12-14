@@ -223,6 +223,12 @@ body.in-app .app-vista{display:block}
 body.in-app .wrap{max-width:2200px} /* dentro un'app la scheda usa quasi tutto lo schermo (niente fasce vuote ai lati) */
 body.in-app main, body.in-app aside, body.in-app .seg{display:none}
 body.in-app{overflow:hidden}
+/* i dati del Bilancio non arrivano: il motivo e cosa fare */
+.diagnosi{margin:0 0 14px;padding:14px 16px;border-radius:18px;background:rgba(178,58,50,.28);border:1px solid rgba(255,140,120,.5);color:#fff;font-size:13.5px;line-height:1.45}
+.diagnosi b{display:block;font-size:15px;margin-bottom:4px}
+.diagnosi code{display:block;margin:8px 0;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.35);font-size:12px;white-space:pre-wrap;word-break:break-word}
+.diagnosi .az{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.diagnosi button{min-height:38px;padding:0 14px;border-radius:99px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.14);color:#fff;font-weight:700;cursor:pointer}
 /* dopo "Cancella": Locali non c'è più, e nemmeno il pulsante */
 body.pulito a[href="locali/"], body.pulito .solo-prima{display:none !important}
 .app-vista iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:none;background:transparent}
@@ -442,6 +448,7 @@ main{container-type:inline-size}
 <div class="menu-doppia" id="menu-doppia" role="menu" aria-label="Doppia scheda"></div>
 
 <main class="glass">
+  <div class="diagnosi" id="diagnosi" hidden></div>
   <div class="head">
     <div style="flex:1 1 260px">
       <h1 id="saluto">Ciao, Giordano</h1>
@@ -1549,6 +1556,19 @@ function controlla(){
     if(attese > 30 || (D && D.bordo!=='carico' && attese > 6)){ clearInterval(giro); giro = setInterval(leggi, 30000); }
   } else if(bloccato() && vista !== 'bilancio' && !$('sblocco').classList.contains('on')) mostraSblocco();
   else if(!pronto) $('stato').classList.add('on');
+  if(!pronto && attese === 15) diagnosi(); // dopo 15 secondi senza dati: si dice perché
+  if(pronto) $('diagnosi').hidden = true;
+}
+// perché i dati del Bilancio non arrivano: errori dell'apertura, il messaggio della sua schermata d'accesso, la rete
+function diagnosi(){
+  const r = [];
+  try { (W().__errori || []).slice(-4).forEach(x => r.push('Errore: ' + x)); } catch(e){ r.push('Bilancio non leggibile: ' + e.message); }
+  try { const g = W().document.getElementById('gate'); if(g && g.classList.contains('on')){ const t = (W().document.getElementById('gate-box') || g).innerText.replace(/\s+/g, ' ').trim().slice(0, 240); r.push('Schermata del Bilancio (' + (g.dataset.st || '?') + '): ' + t); } } catch(e){}
+  if(!navigator.onLine) r.push('Il dispositivo risulta senza connessione.');
+  try { r.push('Versione ' + VERSIONE + (W().location ? ' · ' + W().location.pathname + W().location.search : '')); } catch(e){}
+  const el = $('diagnosi'); el.hidden = false;
+  el.innerHTML = `<b>I dati del Bilancio non arrivano</b>Scrivi a Claude cosa c'è qui sotto (o fai uno screenshot).<code>${esc(r.join('\n') || 'Nessun errore: il Bilancio sta ancora caricando.')}</code>
+    <div class="az"><button type="button" onclick="dashVai('bilancio/')">Apri Bilancio</button><button type="button" onclick="location.reload()">Ricarica</button></div>`;
 }
 document.addEventListener('visibilitychange', () => { if(document.visibilityState==='visible' && pronto) setTimeout(leggi, 1500); });
 async function bloccaTutto(){ await Cassaforte.blocca(); location.reload(); }
@@ -1607,7 +1627,7 @@ function precarica(lista){
 /* Versione del sito (versione.json, da cambiare a ogni pubblicazione): sull'iPhone la Dashboard aperta dalla schermata Home
    e le app dentro le cornici restavano quelle vecchie in memoria. Le app si aprono con ?v=versione (pagine sempre nuove) e,
    se sul sito c'è una versione diversa da questa, la Dashboard si ricarica da sola. */
-const VERSIONE = '2026-12-13a';
+const VERSIONE = '2026-12-14a';
 const conVersione = u => { const [base, h] = String(u).split('#'); return base + (base.includes('?') ? '&' : '?') + 'v=' + VERSIONE + (h !== undefined ? '#' + h : ''); };
 async function controllaVersione(){
   try {

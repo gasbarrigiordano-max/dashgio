@@ -95,3 +95,6 @@ Doppia scheda (Dashboard, schermo ≥1280 px, dentro un'app): pulsante in alto a
 a sinistra l'app in vista, a destra quella scelta (`doppia`, ricordata in `dg:doppia`). Dalla barra si cambia quella di
 sinistra; scegliendo quella di destra si scambiano. Bilancio (iframe `bil`, posizionato da `dimensiona`) può stare a sinistra o a
 destra. "Una scheda sola" la chiude; nella Panoramica e su schermi stretti c'è una scheda sola.
+Diagnosi: se dopo 15 secondi i dati del Bilancio non arrivano, la Panoramica mostra il riquadro `#diagnosi` con gli errori
+dell'apertura del Bilancio (`window.__errori`, raccolti dal primo script di bilancio/index.html), il messaggio della sua schermata
+d'accesso, la rete e la versione, con "Apri Bilancio" e "Ricarica".
