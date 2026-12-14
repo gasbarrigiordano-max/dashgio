@@ -97,4 +97,6 @@ sinistra; scegliendo quella di destra si scambiano. Bilancio (iframe `bil`, posi
 destra. "Una scheda sola" la chiude; nella Panoramica e su schermi stretti c'è una scheda sola.
 Diagnosi: se dopo 15 secondi i dati del Bilancio non arrivano, la Panoramica mostra il riquadro `#diagnosi` con gli errori
 dell'apertura del Bilancio (`window.__errori`, raccolti dal primo script di bilancio/index.html), il messaggio della sua schermata
-d'accesso, la rete e la versione, con "Apri Bilancio" e "Ricarica".
+d'accesso, la rete e la versione, con "Apri Bilancio" e "Ricarica". Nella Panoramica ogni pezzo (agenda, riquadri Palestra e Lavoro,
+calendario, Google) si disegna con `prova(dove, fn, altrimenti)`: se uno va in errore gli altri si vedono e #diagnosi dice dove
+(`erroriDash`, con file e riga).
