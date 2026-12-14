@@ -645,8 +645,19 @@ function bloccato(){
   try { const g = W().document.getElementById('gate'); return !!g && g.classList.contains('on') && (g.dataset.st !== 'loading' || attese > 20) && !bilancioPronto(); } catch(e){ return false; }
 }
 function leggi(){
-  try { D = ponte().estrai(); disegna(); } catch(e){ console.error(e); }
+  try { D = ponte().estrai(); } catch(e){ console.error(e); segnaErrore('lettura del Bilancio', e); return; }
+  try { disegna(); } catch(e){ console.error(e); segnaErrore('Panoramica', e); }
 }
+/* errori nel disegno della Panoramica: un pezzo che sbaglia non ferma gli altri (prova), e il riquadro #diagnosi dice dove */
+const erroriDash = [];
+function segnaErrore(dove, e){
+  // la prima riga della pila (Chrome: "at f (url:riga:col)", Safari: "f@url:riga:col"), senza l'indirizzo del sito
+  const riga = (String((e && e.stack) || '').split('\n').map(l => l.trim()).filter(l => /:\d+:\d+/.test(l))[0] || '').replace(/https?:\/\/[^/]+\/(dashgio\/)?/, '');
+  const t = `${dove}: ${(e && (e.message || e.code)) || e}${riga ? ' · ' + riga.replace(/^at /, '') : ''}`;
+  if(!erroriDash.includes(t)) erroriDash.push(t);
+  diagnosi();
+}
+function prova(dove, fn, altrimenti){ try { return fn(); } catch(e){ console.error(e); segnaErrore(dove, e); return altrimenti; } }
 
 /* ---- Disegno ---- */
 function barre(vals){
@@ -660,11 +671,12 @@ function disegna(){
   $('sotto').textContent = `${D.nomeMese} ${D.anno}: ecco come stanno le tue finanze, i tuoi mezzi e la palestra`;
   const saldo = D.entrate - D.uscite, ultimi = (a) => a.slice(Math.max(0, D.mese-8), D.mese+1);
   const saldi = ultimi(D.serieE.map((e, i) => e - D.serieU[i]));
-  const agenda = tuttaAgenda();
+  const agenda = prova('agenda', tuttaAgenda, []);
   const tiles = [
     {href:'bilancio/', lab:`Saldo di ${D.nomeMese.toLowerCase()}`, app:'Bilancio', bars:barre(saldi), v:eur0(saldo), sHtml:`<span class="pos">entrate ${eur0(D.entrate)}</span><span class="sep"> · </span><span class="neg">uscite ${eur0(D.uscite)}</span>`},
     {href:'bilancio/', lab:'Patrimonio', app:'Bilancio', cl:'grande', v:eur0(D.patr), s:`liquidità ${eur0(D.liq)}`},
-    tilePalestra(), tileLavoro()
+    prova('riquadro Palestra', tilePalestra, {href:'palestra/', lab:'Palestra', app:'', cl:'testo', ico:ICO_PESI, v:'—', s:'non leggibile'}),
+    prova('riquadro Lavoro', tileLavoro, {href:'lavoro/', lab:'Lavoro', app:'', cl:'testo', ico:ICO_LAVORO, v:'—', s:'non leggibile'})
   ];
   $('tiles').innerHTML = tiles.map(t => `<a class="tile${t.cl ? ' ' + t.cl : ''}" href="${esc(t.href)}"${t.blank ? ' target="_blank" rel="noopener"' : ''}${t.on ? ` onclick="event.preventDefault();${t.on}"` : ''}><div class="tile-h"><small>${esc(t.lab)}</small><span>${esc(t.app)}</span></div>${t.bars || (t.ico ? `<div class="ico">${t.ico}</div>` : '')}<div class="v${t.cl === 'testo' ? '' : ' mono'}">${esc(t.v)}</div><div class="s">${t.sHtml || esc(t.s)}</div></a>`).join('');
   // grafico: uscite (arancione) ed entrate (tratteggio) dell'anno
@@ -693,12 +705,12 @@ function disegna(){
   // pannello a destra
   $('stats').innerHTML = [[D.nConti,'Conti'],[D.mezzi.length,'Mezzi'],[D.nRate,'Rate attive']].map(([v,l]) => `<div><b class="mono">${v}</b><small>${l}</small></div>`).join('');
   $('aggiornato').textContent = 'Aggiornata alle ' + new Date().toLocaleTimeString('it-IT', {hour:'2-digit', minute:'2-digit'});
-  disegnaCal();
+  prova('calendario', disegnaCal);
   agendaCorr = agenda;
   $('lista').innerHTML = agenda.length ? agenda.map((a, i) => `<a class="item" href="${a.google ? '#' : hrefAgenda(a)}"${a.google ? ` onclick="event.preventDefault();apriNelCalendario(agendaCorr[${i}])"` : ''}><div class="tag${a.google ? ' goo' : ''}">${esc(a.tag)}</div>
     <div class="t"><span>${esc(a.app)}</span><div>${esc(a.titolo)}</div><small>${fmtD(a.d)} · ${giorniA(a.d)===0?'oggi':giorniA(a.d)===1?'domani':'tra '+giorniA(a.d)+' giorni'}</small></div>
     ${a.molo ? badgeMolo(a) : `<div class="amt mono">${a.amt!=null ? eur2(a.amt) : a.senzaImporto ? '' : '?'}</div>`}${a.google ? '' : pulsanteGoogle(a)}</a>`).join('') : '<div class="vuoto">Niente in programma.</div>';
-  disegnaGoogle();
+  prova('Google', disegnaGoogle);
   const set7 = agenda.filter(a => giorniA(a.d) <= 7).length;
   $('nbadge').hidden = !set7; $('nbadge').textContent = set7;
 }
@@ -1557,17 +1569,17 @@ function controlla(){
   } else if(bloccato() && vista !== 'bilancio' && !$('sblocco').classList.contains('on')) mostraSblocco();
   else if(!pronto) $('stato').classList.add('on');
   if(!pronto && attese === 15) diagnosi(); // dopo 15 secondi senza dati: si dice perché
-  if(pronto) $('diagnosi').hidden = true;
+  if(pronto && !erroriDash.length) $('diagnosi').hidden = true;
 }
 // perché i dati del Bilancio non arrivano: errori dell'apertura, il messaggio della sua schermata d'accesso, la rete
 function diagnosi(){
-  const r = [];
+  const r = erroriDash.map(x => 'Errore ' + x);
   try { (W().__errori || []).slice(-4).forEach(x => r.push('Errore: ' + x)); } catch(e){ r.push('Bilancio non leggibile: ' + e.message); }
   try { const g = W().document.getElementById('gate'); if(g && g.classList.contains('on')){ const t = (W().document.getElementById('gate-box') || g).innerText.replace(/\s+/g, ' ').trim().slice(0, 240); r.push('Schermata del Bilancio (' + (g.dataset.st || '?') + '): ' + t); } } catch(e){}
   if(!navigator.onLine) r.push('Il dispositivo risulta senza connessione.');
   try { r.push('Versione ' + VERSIONE + (W().location ? ' · ' + W().location.pathname + W().location.search : '')); } catch(e){}
   const el = $('diagnosi'); el.hidden = false;
-  el.innerHTML = `<b>I dati del Bilancio non arrivano</b>Scrivi a Claude cosa c'è qui sotto (o fai uno screenshot).<code>${esc(r.join('\n') || 'Nessun errore: il Bilancio sta ancora caricando.')}</code>
+  el.innerHTML = `<b>${erroriDash.length && pronto ? 'Una parte della Panoramica non si è disegnata' : 'I dati del Bilancio non arrivano'}</b>Scrivi a Claude cosa c'è qui sotto (o fai uno screenshot).<code>${esc(r.join('\n') || 'Nessun errore: il Bilancio sta ancora caricando.')}</code>
     <div class="az"><button type="button" onclick="dashVai('bilancio/')">Apri Bilancio</button><button type="button" onclick="location.reload()">Ricarica</button></div>`;
 }
 document.addEventListener('visibilitychange', () => { if(document.visibilityState==='visible' && pronto) setTimeout(leggi, 1500); });
@@ -1627,7 +1639,7 @@ function precarica(lista){
 /* Versione del sito (versione.json, da cambiare a ogni pubblicazione): sull'iPhone la Dashboard aperta dalla schermata Home
    e le app dentro le cornici restavano quelle vecchie in memoria. Le app si aprono con ?v=versione (pagine sempre nuove) e,
    se sul sito c'è una versione diversa da questa, la Dashboard si ricarica da sola. */
-const VERSIONE = '2026-12-14a';
+const VERSIONE = '2026-12-14b';
 const conVersione = u => { const [base, h] = String(u).split('#'); return base + (base.includes('?') ? '&' : '?') + 'v=' + VERSIONE + (h !== undefined ? '#' + h : ''); };
 async function controllaVersione(){
   try {
