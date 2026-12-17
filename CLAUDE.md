@@ -100,3 +100,6 @@ dell'apertura del Bilancio (`window.__errori`, raccolti dal primo script di bila
 d'accesso, la rete e la versione, con "Apri Bilancio" e "Ricarica". Nella Panoramica ogni pezzo (agenda, riquadri Palestra e Lavoro,
 calendario, Google) si disegna con `prova(dove, fn, altrimenti)`: se uno va in errore gli altri si vedono e #diagnosi dice dove
 (`erroriDash`, con file e riga).
+Salvataggio rifiutato (permission-denied) con la passphrase giusta: quasi sempre l'accesso a Firebase scaduto con l'app in
+sottofondo (iPhone). `Cassaforte.scrivi` rinnova l'accesso (`rinnovaAccesso`, getIdToken(true)) e riprova una volta; Bilancio
+(`cloud.fail`) fa lo stesso prima di dire che le regole rifiutano. Le regole Firestore non sono cambiate dal 19 novembre.

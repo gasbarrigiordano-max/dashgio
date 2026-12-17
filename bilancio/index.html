@@ -739,7 +739,7 @@ const cloud = {
         this.svuota = false;
         if(unite){ try { render(); } catch(e){} toast('Unite le modifiche fatte su un altro dispositivo'); if(this.dirty().length) this.again = true; }
       }
-      this.retry=0;
+      this.retry=0; this.rinnovato=false;
       if(this.wipeLocal){ localStore.clear(); this.wipeLocal=false; }
     }catch(e){ ok=false; this.fail(e); }
     this.busy=false;
@@ -749,7 +749,11 @@ const cloud = {
   },
   fail(e){
     console.error(e);
-    if(e.code==='permission-denied') return keyMismatch();
+    // rifiutato: prima si rinnova l'accesso a Firebase (scade con l'app in sottofondo) e si riprova una volta
+    if(e.code==='permission-denied'){
+      if(!this.rinnovato){ this.rinnovato = true; return (async () => { try { const u = firebase.auth().currentUser; if(u) await u.getIdToken(true); } catch(x){} this.flush(); })(); }
+      this.rinnovato = false; return keyMismatch();
+    }
     setSync('err');
     if(e.code==='troppo-grande' && !this.avvisoGrande){ this.avvisoGrande = true; alert(e.message+'. I dati restano su questo dispositivo finché la pagina è aperta: scrivi a Claude.'); }
     this.retry++; clearTimeout(this.rt);
