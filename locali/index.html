@@ -680,7 +680,7 @@
     }
   }
   function msgErrore(e) {
-    if (e && e.code === "permission-denied") return "Firebase non accetta i dati dei locali: controlla che \"locali\" sia nelle regole Firestore.";
+    if (e && e.code === "permission-denied") return "Firebase ha rifiutato il salvataggio (l'accesso era scaduto?): riprova; se succede ancora chiudi e riapri la Dashboard.";
     if (e && e.code === "unavailable") return "Nessuna connessione: non salvato.";
     return "Non salvato: " + ((e && (e.code || e.message)) || "errore");
   }

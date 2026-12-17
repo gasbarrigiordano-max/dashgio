@@ -233,7 +233,17 @@
        (un altro dispositivo o un'altra scheda ha salvato), si unisce (unisci) invece di sovrascrivere. Torna il testo
        scritto: se è diverso da txt, l'app deve adottarlo (o almeno sapere che nel cloud c'è di più).
        Un testo vuoto o non valido non si scrive mai sopra una voce che ha dati. */
+    // salvataggio rifiutato (permission-denied) con la passphrase giusta: di solito è l'accesso a Firebase scaduto mentre l'app
+    // era in sottofondo (iPhone). Si rinnova l'accesso e si riprova una volta, prima di dare l'errore
+    async rinnovaAccesso() { try { const u = firebase.auth().currentUser; if (u) { await u.getIdToken(true); return true; } } catch (e) { console.warn('rinnovo accesso', e); } return false; },
     async scrivi(col, id, txt) {
+      try { return await this._scrivi(col, id, txt); }
+      catch (e) {
+        if (e && e.code === 'permission-denied' && this.key && await this.rinnovaAccesso()) return await this._scrivi(col, id, txt);
+        throw e;
+      }
+    },
+    async _scrivi(col, id, txt) {
       const k = col + '/' + id, base = this.basi[k];
       let finale = txt, rev = 0;
       if (txt == null || txt === '') throw new Error('scrittura vuota rifiutata (' + k + ')');
