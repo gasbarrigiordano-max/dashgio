@@ -94,6 +94,13 @@
   body.con-fab main{padding-bottom:84px} /* l'ultima spesa non resta sotto il pulsante */
   .pill[disabled]{opacity:.6;cursor:default}
   .pill.sec-pill{background:rgba(255,255,255,.12);border:1px solid rgba(255,176,122,.55);box-shadow:none;color:#fff}
+  /* listini: finestra larga, immagine a tutta larghezza; toccandola si ingrandisce (e si scorre) */
+  dialog.listino-dlg{width:min(760px,calc(100% - 24px))}
+  .listino-dlg .filtri{margin:2px 0 8px}
+  .li-nota{margin:0 0 8px;font-size:12px;color:rgba(255,255,255,.65)}
+  .li-vista{max-height:calc(100vh - 230px);overflow:auto;border-radius:14px;background:#111;-webkit-overflow-scrolling:touch}
+  .li-vista img{display:block;width:100%;height:auto;cursor:zoom-in}
+  .li-vista.zoom img{width:200%;max-width:none;cursor:zoom-out}
   .titolo{display:flex;align-items:center;gap:12px;min-width:0}
   .tondo{width:40px;height:40px;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:#fff;cursor:pointer;display:grid;place-items:center;flex:none;padding:0}
   .tondo:hover{background:rgba(255,255,255,.14)}
@@ -334,6 +341,10 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         <span id="nuovo-prossima-t">Spesa per la prossima serata</span>
       </button>
+      <button class="pill sec-pill" type="button" id="b-listino">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>
+        <span>Listino</span>
+      </button>
     </div>
 
     <p class="avviso" id="avviso" hidden></p>
@@ -412,6 +423,15 @@
       <button class="pill" type="submit" id="i-salva">Salva</button>
     </div>
   </form>
+</dialog>
+<!-- listini dei locali (immagini in locali/listini/) -->
+<dialog id="dlg-listino" class="listino-dlg" aria-labelledby="li-tit">
+  <div class="box glass">
+    <div class="box-h"><h2 id="li-tit">Listino</h2><button class="tondo" type="button" data-chiudi aria-label="Chiudi">✕</button></div>
+    <div class="filtri" id="li-scelte" role="group" aria-label="Quale listino"></div>
+    <p class="li-nota">Tocca il listino per ingrandirlo.</p>
+    <div class="li-vista" id="li-vista"><img id="li-img" alt=""></div>
+  </div>
 </dialog>
 <dialog id="dlg-paga" aria-labelledby="pg-tit">
   <form class="box glass" method="dialog" novalidate>
@@ -1015,6 +1035,29 @@
     return r;
   }
   const COME_NOME = { contanti: "Cash", bonifico: "Bonifico" };
+  /* ---- Listini dei locali: immagini in locali/listini/ (per locale; anche locali che non sono nella dashboard, come il Nice) ---- */
+  const LISTINI = [
+    { id: "room26-distillati", locale: "room26", nome: "Room 26 · Distillati", img: "listini/room26-distillati.webp" },
+    { id: "room26-champagne", locale: "room26", nome: "Room 26 · Champagne", img: "listini/room26-champagne.webp" },
+    { id: "nice", locale: "nice", nome: "Nice · Drink list", img: "listini/nice.webp" },
+  ];
+  let listinoScelto = "";
+  function mostraListino(id) {
+    const l = LISTINI.find((x) => x.id === id) || LISTINI[0]; listinoScelto = l.id;
+    const box = $("li-scelte"); box.innerHTML = "";
+    LISTINI.forEach((x) => { const b = el("button", "", x.nome); b.type = "button"; b.setAttribute("aria-pressed", String(x.id === l.id)); b.addEventListener("click", () => mostraListino(x.id)); box.appendChild(b); });
+    $("li-tit").textContent = "Listino · " + l.nome.split(" · ")[0];
+    const img = $("li-img"); img.src = l.img; img.alt = "Listino " + l.nome;
+    const v = $("li-vista"); v.classList.remove("zoom"); v.scrollTop = 0; v.scrollLeft = 0;
+  }
+  // si apre sul listino del locale in vista (se ne ha uno), se no sull'ultimo guardato
+  $("b-listino").addEventListener("click", () => {
+    const delLocale = LISTINI.find((x) => x.locale === corrente);
+    mostraListino(delLocale ? delLocale.id : listinoScelto || LISTINI[0].id);
+    $("dlg-listino").showModal();
+  });
+  $("li-vista").addEventListener("click", () => $("li-vista").classList.toggle("zoom"));
+
   // "Da pagare" → Bonifico o Cash
   let pagaSpesa = null;
   function apriPaga(x) {
