@@ -2363,7 +2363,7 @@ const annoProposto = (d, det) => /acconto/i.test(det||'') && !/saldo/i.test(det|
    un movimento vacTot (id 'vac_<id>') alla data d'inizio (anche se la vacanza finisce il mese dopo), cat 'Vacanze', che conta
    nelle uscite e non muove soldi (li hanno già mossi le singole spese). Cambiando le spese dopo, il totale si aggiorna (vacSync). */
 const CAT_VAC = 'Vacanze';
-const VAC_CATEGORIE = ['Alloggio','Ristoranti e cibo','Trasporti','Attività ed escursioni','Shopping','Spiaggia','Benzina e auto','Altro'];
+const VAC_CATEGORIE = ['Alloggio','Ristoranti e cibo','Serate','Trasporti','Attività ed escursioni','Shopping','Spiaggia','Benzina e auto','Altro'];
 const vacanze = () => S.vacanze || (S.vacanze = []);
 const speseVac = id => S.tx.filter(t=>t.vac===id).sort((a,b)=>a.d.localeCompare(b.d));
 // la mia parte di una spesa della vacanza: con l'acquisto di gruppo la quota, se no tutto
