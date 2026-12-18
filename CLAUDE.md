@@ -51,6 +51,9 @@ accanto a "Spesa di tutte le serate" c'è "Spesa per la prossima serata" (serata
 Zona Calda è anche l'altro progetto: il sito zonacaldaclubuse.it (repo `sito-zonacalda`: lista, inviti, porta, staff,
 backstage, regia, Foglio Google). Nella sezione ci sono i link alle sue pagine. Le serate si creano dall'app ("+ Serata");
 `ZC_SERATE` (locali/index.html) ha quelle di partenza (28 novembre). Loghi in `locali/loghi/` con i colori originali (non adattati come sul sito Elite); Sunbay ancora da avere.
+Listini dei locali: pulsante "Listino" in Locali → finestra con i listini (immagini in `locali/listini/`, elenco `LISTINI` in
+locali/index.html: Room 26 distillati e champagne, Nice; il Nice non è un locale della dashboard). Si apre su quello del
+locale in vista; toccando l'immagine si ingrandisce. Per aggiungerne uno: immagine webp in `locali/listini/` e una riga in `LISTINI`.
 Le percentuali si cambiano: per locale (bottone della percentuale sulle schede della Panoramica, o matita del locale;
 vale per i tavoli nuovi) e tavolo per tavolo (campo Percentuale nel modulo del tavolo).
 
