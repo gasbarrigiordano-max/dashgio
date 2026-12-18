@@ -1472,7 +1472,7 @@ function renderMovList(){
       <div class="mid"><b>${esc(t.sub)}</b><small>${esc(t.note)} · non è una spesa</small></div><b class="mono mut">-${eur(t.amt)}</b></div>`; return; }
     out += `<div class="tx" onclick="openTx('${t.id}')">
       ${t.abid && SRV_RE.some(([k,re])=>re.test(t.sub)) ? srvIcon(t.sub, 34) : t.det && window.logoAgenzia && logoAgenzia(t.det) ? `<img class="logo" src="${logoAgenzia(t.det)}" alt="">` : `<div class="dot" style="background:${c}22;color:${c}">${esc(t.cat[0]||'?')}</div>`}
-      <div class="mid"><b>${t.t==='rb'?'Rimborso · ':''}${esc([t.sub||t.cat, t.det].filter(Boolean).join(' · '))}</b><small>${esc([t.sub?t.cat:'', t.note.startsWith('Totale mensile')?'':t.note, pagLabel(t)?'💳 '+pagLabel(t):''].filter(Boolean).join(' · ')||(t.sub?'':'Totale mensile'))}</small>${t.vac?`<small>🏝 ${esc((vacanze().find(v=>v.id===t.vac)||{}).nome||'vacanza')} · conta nel totale della vacanza: ${eur(t.amt)}</small>`:''}${t.ripr?`<small>↩ non conta · pagati ${eur(t.amt)} · ${daRicevere(t)>0?`da riprendere ${eur(daRicevere(t))}`:'ripresi tutti ✓'}</small>`:t.quota!=null?`<small>👥 pagati ${eur(t.amt)} · ${daRicevere(t)>0?`da ricevere ${eur(daRicevere(t))}`:'rimborsato'}</small>`:''}</div>
+      <div class="mid"><b>${t.t==='rb'?'Rimborso · ':''}${esc([t.sub||t.cat, t.det].filter(Boolean).join(' · '))}</b><small>${esc([t.sub?t.cat:'', t.note.startsWith('Totale mensile')?'':t.note, pagLabel(t)?'💳 '+pagLabel(t):''].filter(Boolean).join(' · ')||(t.sub?'':'Totale mensile'))}</small>${t.vac?`<small>🏝 ${esc((vacanze().find(v=>v.id===t.vac)||{}).nome||'vacanza')} · conta nel totale della vacanza: ${eur(miaVac(t))}</small>`:''}${t.ripr?`<small>↩ non conta · pagati ${eur(t.amt)} · ${daRicevere(t)>0?`da riprendere ${eur(daRicevere(t))}`:'ripresi tutti ✓'}</small>`:t.quota!=null?`<small>👥 pagati ${eur(t.amt)} · ${daRicevere(t)>0?`da ricevere ${eur(daRicevere(t))}`:'rimborsato'}</small>`:''}</div>
       <b class="mono ${t.t==='e'?'pos':t.t==='r'||t.t==='rb'?'mut':''}">${t.t==='e'||t.t==='rb'?'+':'-'}${eur(spesa(t))}</b></div>`;
   });
   $('mov-list').innerHTML = out;
@@ -2366,7 +2366,9 @@ const CAT_VAC = 'Vacanze';
 const VAC_CATEGORIE = ['Alloggio','Ristoranti e cibo','Trasporti','Attività ed escursioni','Shopping','Spiaggia','Benzina e auto','Altro'];
 const vacanze = () => S.vacanze || (S.vacanze = []);
 const speseVac = id => S.tx.filter(t=>t.vac===id).sort((a,b)=>a.d.localeCompare(b.d));
-const totVac = id => round2(sum(speseVac(id).map(t=>t.amt)));
+// la mia parte di una spesa della vacanza: con l'acquisto di gruppo la quota, se no tutto
+const miaVac = t => t.quota!=null ? t.quota : t.amt;
+const totVac = id => round2(sum(speseVac(id).map(miaVac)));
 function vacSync(id){
   const v = vacanze().find(x=>x.id===id); if(!v) return;
   const tid = 'vac_'+id, l = speseVac(id), t = S.tx.find(x=>x.id===tid);
@@ -2380,18 +2382,18 @@ function renderVacanze(){
       <div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(k)}</b><b class="mono">${eur(v)}</b></div>${n?`<small class="note" style="display:block;margin:2px 0 4px">${n}</small>`:''}
       <div style="height:6px;border-radius:99px;background:var(--panel2);overflow:hidden;margin-top:4px"><div style="height:100%;width:${Math.max(2,v/mx*100)}%;background:var(--pos);border-radius:99px"></div></div></div>`).join(''); };
   const scheda = v => {
-    const sp = speseVac(v.id), tot = totVac(v.id), aperta = !v.chiusa || ui.vacAperta===v.id, giorni = [...new Set(sp.map(t=>t.d))];
-    const perCat = (()=>{ const m = new Map(); sp.forEach(t=>{ const k=t.det||'Altro', x=m.get(k)||[0,0]; x[0]+=t.amt; x[1]++; m.set(k,x); }); return [...m].map(([k,[a,n]])=>[k,round2(a),n+(n===1?' spesa':' spese')]).sort((a,b)=>b[1]-a[1]); })();
+    const sp = speseVac(v.id), tot = totVac(v.id), daAvere = round2(sum(sp.map(daRicevere))), aperta = !v.chiusa || ui.vacAperta===v.id, giorni = [...new Set(sp.map(t=>t.d))];
+    const perCat = (()=>{ const m = new Map(); sp.forEach(t=>{ const k=t.det||'Altro', x=m.get(k)||[0,0]; x[0]+=miaVac(t); x[1]++; m.set(k,x); }); return [...m].map(([k,[a,n]])=>[k,round2(a),n+(n===1?' spesa':' spese')]).sort((a,b)=>b[1]-a[1]); })();
     const testa = `<div class="card" style="margin-bottom:10px;${v.chiusa?'':'border:1px solid var(--acc)'}" >
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;cursor:pointer" onclick="ui.vacAperta=ui.vacAperta==='${v.id}'?'':'${v.id}';render()">
-        <div style="min-width:0"><b style="font-size:17px">🏝 ${esc(v.nome)}</b><div class="note">${v.chiusa ? `${fmtD(v.dal)} – ${fmtD(v.al||v.dal)} · nella contabilità di ${MESI[+v.dal.slice(5,7)-1].toLowerCase()} ${v.dal.slice(0,4)}` : `in corso dal ${fmtD(v.dal)}`} · ${sp.length} ${sp.length===1?'spesa':'spese'}${giorni.length?` in ${giorni.length} ${giorni.length===1?'giorno':'giorni'}`:''}</div></div>
+        <div style="min-width:0"><b style="font-size:17px">🏝 ${esc(v.nome)}</b><div class="note">${v.chiusa ? `${fmtD(v.dal)} – ${fmtD(v.al||v.dal)} · nella contabilità di ${MESI[+v.dal.slice(5,7)-1].toLowerCase()} ${v.dal.slice(0,4)}` : `in corso dal ${fmtD(v.dal)}`} · ${sp.length} ${sp.length===1?'spesa':'spese'}${giorni.length?` in ${giorni.length} ${giorni.length===1?'giorno':'giorni'}`:''}${daAvere>0?` · 👥 da ricevere ${eur(daAvere)}`:''}</div></div>
         <b class="mono" style="font-size:20px;white-space:nowrap;flex:none">${eur(tot)}</b></div>`;
     if(!aperta) return testa + '</div>';
     return testa + `
       ${v.chiusa ? '' : `<div class="grid2" style="margin-top:12px"><button class="btn" onclick="openVacSpesa('${v.id}')">+ Spesa</button><button class="btn ghost" onclick="fineVacanza('${v.id}')">Fine vacanza</button></div>`}
       ${perCat.length ? `<h2 class="sec">Per categoria</h2>${barre(perCat)}` : ''}
-      ${giorni.length ? `<h2 class="sec">Giorno per giorno</h2>${giorni.slice().reverse().map(d=>{ const g = sp.filter(t=>t.d===d); return `<div class="note" style="display:flex;justify-content:space-between;margin:10px 2px 4px"><b style="color:var(--ink)">${fmtD(d)}</b><span class="mono">${eur(round2(sum(g.map(t=>t.amt))))}</span></div>`
-        + g.map(t=>`<div class="tx" onclick="openVacSpesa('${v.id}','${t.id}')"><div class="mid"><b>${esc(t.det||'Spesa')}</b><small>${esc([t.note, pagLabel(t)?'💳 '+pagLabel(t):''].filter(Boolean).join(' · '))}</small></div><b class="mono">-${eur(t.amt)}</b></div>`).join(''); }).join('')}` : `<p class="note" style="margin-top:10px">Nessuna spesa ancora: tocca "+ Spesa".</p>`}
+      ${giorni.length ? `<h2 class="sec">Giorno per giorno</h2>${giorni.slice().reverse().map(d=>{ const g = sp.filter(t=>t.d===d); return `<div class="note" style="display:flex;justify-content:space-between;margin:10px 2px 4px"><b style="color:var(--ink)">${fmtD(d)}</b><span class="mono">${eur(round2(sum(g.map(miaVac))))}</span></div>`
+        + g.map(t=>`<div class="tx" onclick="openVacSpesa('${v.id}','${t.id}')"><div class="mid"><b>${esc(t.det||'Spesa')}</b><small>${esc([t.note, pagLabel(t)?'💳 '+pagLabel(t):''].filter(Boolean).join(' · '))}</small>${t.quota!=null?`<small>👥 pagati ${eur(t.amt)} · tua quota ${eur(t.quota)} · ${daRicevere(t)>0?`da ricevere ${eur(daRicevere(t))}`:'rimborsato'}</small>`:''}</div><b class="mono">-${eur(miaVac(t))}</b></div>`).join(''); }).join('')}` : `<p class="note" style="margin-top:10px">Nessuna spesa ancora: tocca "+ Spesa".</p>`}
       <div class="grid2" style="margin-top:12px">${v.chiusa ? `<button class="btn ghost" onclick="riapriVacanza('${v.id}')">Riapri</button>` : ''}<button class="btn ghost" onclick="openVacanza('${v.id}')">Modifica</button></div></div>`;
   };
   return `<button class="btn" style="margin-bottom:12px" onclick="openVacanza()">+ Nuova vacanza</button>
@@ -2434,18 +2436,38 @@ function openVacSpesa(vid, id){
     </div>
     <div class="f"><label>Nota</label><input id="vs-n" value="${esc(t.note||'')}" placeholder="es. cena al porto"></div>
     <div class="f"><label>Pagato con</label><select id="vs-k">${pagOptions(id ? pagValue(t) : (ui.lastPag||''))}</select></div>
+    <label class="chk" style="justify-content:flex-start;margin:-2px 0 10px"><input type="checkbox" id="vs-g" ${t.quota!=null?'checked':''} onchange="$('vs-g-f').style.display=this.checked?'block':'none';vacGruppoPrev()"> Acquisto di gruppo</label>
+    <div id="vs-g-f" style="display:${t.quota!=null?'block':'none'}">
+      <div class="f"><label>La mia quota (€)</label><input id="vs-q" inputmode="decimal" value="${t.quota!=null?String(t.quota).replace('.',','):''}" placeholder="0,00 €" oninput="vacGruppoPrev()"></div>
+      <p class="note" id="vs-g-p" style="margin:-4px 0 12px"></p>
+      ${id && t.quota!=null ? `${rimborsi(t).map(x=>`<div class="tx" onclick="openRimb('${t.id}','${x.id}')"><div class="mid"><b>Rimborso ricevuto</b><small>${esc([fmtD(x.d), pagLabel(x), x.note].filter(Boolean).join(' · '))}</small></div><b class="mono mut">+${eur(x.amt)}</b></div>`).join('')}
+        ${daRicevere(t)>0?`<button class="btn sm ghost" style="margin:0 0 12px" onclick="openRimb('${t.id}')">+ Rimborso ricevuto</button>`:''}` : ''}
+    </div>
     <button class="btn" onclick="saveVacSpesa('${vid}','${id||''}')">Salva</button>
     ${id?`<button class="btn danger" style="margin-top:8px" onclick="delTx('${id}')">Elimina</button>`:''}
     <button class="btn ghost" style="margin-top:8px" onclick="closeSheet()">Annulla</button>`);
+  $('vs-a').addEventListener('input', vacGruppoPrev); vacGruppoPrev();
   if(!id) setTimeout(()=>$('vs-a').focus(),120);
+}
+function vacGruppoPrev(){
+  const el = $('vs-g-p'); if(!el) return;
+  const amt = num($('vs-a').value), q = num($('vs-q').value);
+  el.innerHTML = amt && $('vs-q').value.trim() ? `Nel totale della vacanza conta solo la tua quota; dal conto o dalla carta escono ${eur(amt)}. Gli altri ti devono <b class="mono" style="color:var(--ink)">${eur(round2(amt-q))}</b>.` : 'Scrivi quanto spetta a te: il resto te lo devono gli altri.';
 }
 function saveVacSpesa(vid, id){
   const v = vacanze().find(x=>x.id===vid); if(!v) return;
   const amt = round2(num($('vs-a').value)), d = $('vs-d').value;
   if(!amt) return toast('Inserisci l\'importo'); if(!d) return toast('Inserisci il giorno');
   const o = {t:'u', d, amt, cat:CAT_VAC, sub:v.nome, det:$('vs-c').value.trim()||'Altro', note:$('vs-n').value.trim(), vac:vid, ...pagParse($('vs-k').value)};
+  // acquisto di gruppo: la mia quota (il resto me lo devono gli altri; i rimborsi entrano nel conto, non sono entrate)
+  const gruppo = $('vs-g').checked;
+  if(gruppo){
+    if($('vs-q').value.trim()==='') return toast('Inserisci la tua quota');
+    o.quota = round2(num($('vs-q').value));
+    if(o.quota<0 || o.quota>=amt) return toast('La tua quota deve essere minore dell\'importo pagato');
+  } else if(id && rimborsi({id}).length) return toast('Ci sono rimborsi ricevuti: eliminali prima di togliere "Acquisto di gruppo"');
   const old = id && S.tx.find(x=>x.id===id);
-  if(old){ applyPag(old,-1); Object.assign(old,o); applyPag(old); } else { const t = {id:uid(), ...o}; S.tx.push(t); applyPag(t); }
+  if(old){ applyPag(old,-1); Object.assign(old,o); if(!gruppo) delete old.quota; applyPag(old); } else { const t = {id:uid(), ...o}; S.tx.push(t); applyPag(t); }
   ui.lastPag = $('vs-k').value; ui.vacAperta = vid; vacSync(vid);
   save(); closeSheet(); render(); toast('Spesa salvata');
 }
