@@ -199,6 +199,8 @@
     .wrap{padding:calc(12px + var(--sat)) 12px 12px;gap:12px}
     nav{display:none}
     .seg{display:flex;justify-content:space-between;margin:-4px -4px 0}
+    /* tutti i locali nella barra, anche col Nice: i pulsanti si dividono lo spazio invece di uscire dallo schermo */
+    .seg{gap:2px} .seg button{flex:1 1 0;width:auto;min-width:0;max-width:52px} .seg button img{width:min(30px,100%);height:30px}
     main{padding:18px;border-radius:22px}
     .campi{grid-template-columns:1fr}
     .tav{flex-wrap:wrap}
@@ -549,6 +551,7 @@
     { id: "zonacalda", nome: "Zona Calda", perc: null, logo: "loghi/zonacalda.svg", esclusa: true, org: true },
     { id: "grottaaurelia", nome: "Grotta Aurelia", perc: 15, logo: "loghi/grottaaurelia.png" },
     { id: "sunbay", nome: "Sunbay", perc: 15, logo: null },
+    { id: "nice", nome: "Nice", perc: 15, logo: "loghi/nice.png" }, // percentuale da confermare (si cambia dal pulsante della percentuale)
   ];
   let TAVOLI = [], SPESE = [], SERATE = [], FISSE = [], INCASSI = [];
   /* Checklist della serata: un modello uguale per tutte le serate (CHECK, modificabile dalla sezione "Checklist") più le voci
