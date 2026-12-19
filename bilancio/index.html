@@ -1242,12 +1242,13 @@ function afterLoad(){
   if(!S.opz.invIbks){ unisciIbks(); S.opz.invIbks = true; save(); }
   if(!S.opz.invGruppi){ invGruppi(); S.opz.invGruppi = true; save(); }
   if(!S.opz.mezziPerMezzo){ migraMezzi(); S.opz.mezziPerMezzo = true; save(); }
+  if(!S.opz.vacMesi){ vacMigra(); S.opz.vacMesi = true; save(); }
   payDueRate(); payAbbo(); bordoImporta(); fissaCicliVecchi(); settleCards(); autoStorico();
   aggiornaCripto(true);
 }
 const txMonth = t => +t.d.slice(5,7)-1;
 function inPeriod(t){ return txYear(t)===ui.year && (ui.month==='all' || txMonth(t)===ui.month); }
-function periodTx(){ return S.tx.filter(inPeriod); }
+function periodTx(){ return S.tx.filter(t=>inPeriod(t) && !t.vac); } // t.vac: solo nella pagina Vacanze
 function periodLabel(){ return ui.month==='all' ? `Anno ${ui.year}` : `${MESI[ui.month]} ${ui.year}`; }
 /* Acquisto di gruppo: t.quota = la mia parte. t.amt resta quanto ho pagato (conto, carta, rate si muovono su quello),
    le statistiche (Panoramica, Mensile, categorie) contano spesa(t). I soldi che gli altri mi restituiscono sono
@@ -1502,7 +1503,7 @@ function nuovoDaFab(){
 function mxFiltraMese(m){ ui.mxMese = m; render(); Moto.largo(true, larghezzaMensile()); }
 function renderMx(){
   const tipo = ui.mxTipo;
-  const tx = S.tx.filter(t=>t.t===tipo && txYear(t)===ui.year);
+  const tx = S.tx.filter(t=>t.t===tipo && txYear(t)===ui.year && !t.vac);
   const cats = new Map();
   tx.forEach(t=>{
     if(!cats.has(t.cat)) cats.set(t.cat,{m:Array(12).fill(0),subs:new Map(),dets:new Map()});
@@ -1587,7 +1588,7 @@ const carburante = t => /^(benzina|gasolio|carburante)$/i.test(t.det||'') || (!t
 // movimenti di una riga del Mensile: nel mese m (o nell'anno con m<0), o in tutti gli anni
 function mxMov(r, m, tutti){
   const {cat, sub, det, fuel} = mxRighe[r], tipo = ui.mxTipo;
-  return S.tx.filter(t=>t.t===tipo && t.cat===cat && (sub==null || (t.sub||'—')===sub) && (det==null || (t.det||'—')===det) && (!fuel || carburante(t))
+  return S.tx.filter(t=>t.t===tipo && !t.vac && t.cat===cat && (sub==null || (t.sub||'—')===sub) && (det==null || (t.det||'—')===det) && (!fuel || carburante(t))
     && (tutti || (txYear(t)===ui.year && (m<0 || txMonth(t)===m))));
 }
 // collegati a rate o rateizzazioni della carta: si eliminano dalla loro sezione, non in blocco
@@ -1643,7 +1644,7 @@ function setMxSort(v){
 }
 let ordDraft = null;
 function openOrdine(){
-  const tipo = ui.mxTipo, o = mxOrdine(tipo), all = S.tx.filter(t=>t.t===tipo);
+  const tipo = ui.mxTipo, o = mxOrdine(tipo), all = S.tx.filter(t=>t.t===tipo && !t.vac);
   const totC = new Map(), totS = new Map();
   all.forEach(t=>{ totC.set(t.cat,(totC.get(t.cat)||0)+spesa(t)); if(t.sub){ const k=t.cat+'\u0000'+t.sub; totS.set(k,(totS.get(k)||0)+spesa(t)); } });
   const m = catMap(tipo);
@@ -2359,9 +2360,11 @@ const isAcconto = t => /acconto/i.test(t.det||'') && !/saldo/i.test(t.det||'');
 const annoProposto = (d, det) => /acconto/i.test(det||'') && !/saldo/i.test(det||'') ? +d.slice(0,4) : +d.slice(0,4)-1;
 /* ---- Vacanze: le spese di una vacanza giorno per giorno, poi un'unica spesa ----
    S.vacanze = [{id, nome, dal, al, chiusa}]. Ogni spesa è un movimento t:'u' con vac = id della vacanza (cat 'Vacanze', sub = nome,
-   det = categoria): muove conto/carta come sempre ma non conta nelle uscite (spesa(t) = 0). Con "Fine vacanza" nasce il totale:
-   un movimento vacTot (id 'vac_<id>') alla data d'inizio (anche se la vacanza finisce il mese dopo), cat 'Vacanze', che conta
-   nelle uscite e non muove soldi (li hanno già mossi le singole spese). Cambiando le spese dopo, il totale si aggiorna (vacSync). */
+   det = categoria): muove conto/carta come sempre ma non conta nelle uscite (spesa(t) = 0) e non compare nei Movimenti né nel
+   Mensile (solo nella pagina Vacanze). Con "Fine vacanza" (giorno di fine = v.al) nasce un totale per ogni mese della vacanza:
+   movimento vacTot (id 'vac_<id>_<AAAA-MM>', cat 'Vacanze', sub = nome) con la spesa di quel mese, all'ultimo giorno del mese
+   o, per il mese in cui finisce, al giorno di fine. Conta nelle uscite e non muove soldi (li hanno già mossi le singole spese).
+   Cambiando le spese dopo, i totali si aggiornano (vacSync). */
 const CAT_VAC = 'Vacanze';
 const VAC_CATEGORIE = ['Alloggio','Ristoranti e cibo','Serate','Trasporti','Attività ed escursioni','Shopping','Spiaggia','Benzina e auto','Altro'];
 const vacanze = () => S.vacanze || (S.vacanze = []);
@@ -2371,11 +2374,23 @@ const miaVac = t => t.quota!=null ? t.quota : t.amt;
 const totVac = id => round2(sum(speseVac(id).map(miaVac)));
 function vacSync(id){
   const v = vacanze().find(x=>x.id===id); if(!v) return;
-  const tid = 'vac_'+id, l = speseVac(id), t = S.tx.find(x=>x.id===tid);
-  if(!v.chiusa || !l.length){ if(t) S.tx = S.tx.filter(x=>x!==t); return; }
-  const o = {id:tid, t:'u', d:v.dal, amt:totVac(id), cat:CAT_VAC, sub:v.nome, note:`Totale vacanza · ${l.length} ${l.length===1?'spesa':'spese'} · dal ${fmtD(l[0].d)} al ${fmtD(l[l.length-1].d)}`, vacTot:id, carta:'', pag:'', conto:''};
-  if(t) Object.assign(t, o); else S.tx.push(o);
+  const l = speseVac(id), vecchi = S.tx.filter(x=>x.vacTot===id);
+  if(!v.chiusa || !l.length){ if(vecchi.length) S.tx = S.tx.filter(x=>x.vacTot!==id); return; }
+  const fine = v.al || l[l.length-1].d, mFine = fine.slice(0,7), mesi = new Map();
+  l.forEach(t=>{ const m = t.d.slice(0,7); if(!mesi.has(m)) mesi.set(m, []); mesi.get(m).push(t); });
+  const nuovi = [...mesi.keys()].sort().map(m=>{
+    const sp = mesi.get(m), d = m===mFine ? fine : (m < mFine ? lastDay(m) : sp[sp.length-1].d);
+    const due = mesi.size > 1, da = sp[0].d < v.dal ? sp[0].d : (m===v.dal.slice(0,7) ? v.dal : m+'-01');
+    return {id:`vac_${id}_${m}`, t:'u', d, amt:round2(sum(sp.map(miaVac))), cat:CAT_VAC, sub:v.nome,
+      note:`Totale vacanza · ${sp.length} ${sp.length===1?'spesa':'spese'} · dal ${fmtD(da)} al ${fmtD(d)}${due?` (${MESI[+m.slice(5,7)-1].toLowerCase()})`:''}`,
+      vacTot:id, carta:'', pag:'', conto:''};
+  });
+  const ids = new Set(nuovi.map(o=>o.id));
+  S.tx = S.tx.filter(x=>x.vacTot!==id || ids.has(x.id));
+  nuovi.forEach(o=>{ const t = S.tx.find(x=>x.id===o.id); if(t) Object.assign(t, o); else S.tx.push(o); });
 }
+// una volta: le vacanze già chiuse col totale unico (id 'vac_<id>') passano ai totali per mese
+function vacMigra(){ vacanze().filter(v=>v.chiusa).forEach(v=>vacSync(v.id)); }
 function renderVacanze(){
   const l = vacanze().slice().sort((a,b)=>(a.chiusa?1:0)-(b.chiusa?1:0) || b.dal.localeCompare(a.dal));
   const barre = righe => { const mx = Math.max(1,...righe.map(r=>r[1])); return righe.map(([k,v,n])=>`<div class="tx" style="cursor:default;display:block">
@@ -2386,7 +2401,7 @@ function renderVacanze(){
     const perCat = (()=>{ const m = new Map(); sp.forEach(t=>{ const k=t.det||'Altro', x=m.get(k)||[0,0]; x[0]+=miaVac(t); x[1]++; m.set(k,x); }); return [...m].map(([k,[a,n]])=>[k,round2(a),n+(n===1?' spesa':' spese')]).sort((a,b)=>b[1]-a[1]); })();
     const testa = `<div class="card" style="margin-bottom:10px;${v.chiusa?'':'border:1px solid var(--acc)'}" >
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;cursor:pointer" onclick="ui.vacAperta=ui.vacAperta==='${v.id}'?'':'${v.id}';render()">
-        <div style="min-width:0"><b style="font-size:17px">🏝 ${esc(v.nome)}</b><div class="note">${v.chiusa ? `${fmtD(v.dal)} – ${fmtD(v.al||v.dal)} · nella contabilità di ${MESI[+v.dal.slice(5,7)-1].toLowerCase()} ${v.dal.slice(0,4)}` : `in corso dal ${fmtD(v.dal)}`} · ${sp.length} ${sp.length===1?'spesa':'spese'}${giorni.length?` in ${giorni.length} ${giorni.length===1?'giorno':'giorni'}`:''}${daAvere>0?` · 👥 da ricevere ${eur(daAvere)}`:''}</div></div>
+        <div style="min-width:0"><b style="font-size:17px">🏝 ${esc(v.nome)}</b><div class="note">${v.chiusa ? `${fmtD(v.dal)} – ${fmtD(v.al||v.dal)} · nella contabilità di ${[...new Set(S.tx.filter(t=>t.vacTot===v.id).map(t=>t.d.slice(0,7)))].sort().map(m=>MESI[+m.slice(5,7)-1].toLowerCase()+' '+m.slice(0,4)).join(' e ')}` : `in corso dal ${fmtD(v.dal)}`} · ${sp.length} ${sp.length===1?'spesa':'spese'}${giorni.length?` in ${giorni.length} ${giorni.length===1?'giorno':'giorni'}`:''}${daAvere>0?` · 👥 da ricevere ${eur(daAvere)}`:''}</div></div>
         <b class="mono" style="font-size:20px;white-space:nowrap;flex:none">${eur(tot)}</b></div>`;
     if(!aperta) return testa + '</div>';
     return testa + `
@@ -2398,14 +2413,14 @@ function renderVacanze(){
   };
   return `<button class="btn" style="margin-bottom:12px" onclick="openVacanza()">+ Nuova vacanza</button>
     ${l.map(scheda).join('') || '<div class="empty">Nessuna vacanza. Creane una (es. "Tenerife") e segna le spese di ogni giorno.</div>'}
-    <p class="note" style="margin-top:12px">Le spese della vacanza escono dal conto o dalla carta come sempre, ma nella contabilità non contano una per una: con "Fine vacanza" diventano un'unica spesa "${CAT_VAC}" nel mese in cui la vacanza è iniziata (anche se finisce il mese dopo). Qui resta il dettaglio di ogni spesa.</p>`;
+    <p class="note" style="margin-top:12px">Le spese della vacanza escono dal conto o dalla carta come sempre, ma non compaiono nei Movimenti e non contano una per una: con "Fine vacanza" diventano un'unica spesa "${CAT_VAC}" per ogni mese (se la vacanza è a cavallo di due mesi, la parte del primo all'ultimo giorno del mese e il resto al giorno di fine). Qui resta il dettaglio di ogni spesa.</p>`;
 }
 function openVacanza(id){
   const v = id ? vacanze().find(x=>x.id===id) : {nome:'', dal:today()};
   sheet(`<h3>${id?'Modifica vacanza':'Nuova vacanza'}</h3>
     <div class="f"><label>Nome</label><input id="va-n" value="${esc(v.nome)}" placeholder="es. Tenerife"></div>
     <div class="f"><label>Inizio</label><input type="date" id="va-d" value="${v.dal}"></div>
-    <p class="note" style="margin:-4px 0 12px">Il totale va nella contabilità del mese d'inizio.</p>
+    <p class="note" style="margin:-4px 0 12px">Con "Fine vacanza" il totale va nella contabilità mese per mese.</p>
     <button class="btn" onclick="saveVacanza('${id||''}')">Salva</button>
     ${id?`<button class="btn danger" style="margin-top:8px" onclick="delVacanza('${id}')">Elimina vacanza</button>`:''}
     <button class="btn ghost" style="margin-top:8px" onclick="closeSheet()">Annulla</button>`);
@@ -2474,10 +2489,27 @@ function saveVacSpesa(vid, id){
 function fineVacanza(id){
   const v = vacanze().find(x=>x.id===id); if(!v) return;
   const sp = speseVac(id); if(!sp.length) return toast('Nessuna spesa da contabilizzare');
-  const mese = `${MESI[+v.dal.slice(5,7)-1].toLowerCase()} ${v.dal.slice(0,4)}`;
-  if(!confirm(`Fine vacanza "${v.nome}"?\n\nTotale ${eur(totVac(id))} (${sp.length} spese): diventa un'unica spesa "${CAT_VAC}" nella contabilità di ${mese}.`)) return;
-  v.chiusa = true; v.al = sp[sp.length-1].d < v.dal ? v.dal : sp[sp.length-1].d; vacSync(id);
-  ui.vacAperta = ''; save(); render(); toast(`Vacanza chiusa: ${eur(totVac(id))} in ${mese}`);
+  const ult = sp[sp.length-1].d > v.dal ? sp[sp.length-1].d : v.dal, oggi = today();
+  // proposta: oggi se è entro una settimana dall'ultima spesa, se no il giorno dell'ultima spesa
+  const prop = oggi >= ult && (new Date(oggi) - new Date(ult)) <= 7*864e5 ? oggi : ult;
+  sheet(`<h3>Fine vacanza · ${esc(v.nome)}</h3>
+    <p class="note" style="margin:0 0 12px">Totale ${eur(totVac(id))} (${sp.length} ${sp.length===1?'spesa':'spese'}). Nei Movimenti entra un'unica spesa "${CAT_VAC} · ${esc(v.nome)}" per ogni mese: la spesa di quel mese all'ultimo giorno del mese, quella del mese in cui finisce al giorno di fine.</p>
+    <div class="f"><label>Ultimo giorno della vacanza</label><input type="date" id="vf-al" value="${prop}" min="${ult}" oninput="vacFinePrev('${id}')"></div>
+    <div id="vf-prev" class="note" style="margin:4px 0 12px"></div>
+    <button class="btn" onclick="chiudiVacanza('${id}')">Fine vacanza</button>`);
+  vacFinePrev(id);
+}
+function vacMesiPrev(id, al){
+  const m = new Map(); speseVac(id).forEach(t=>{ const k = t.d.slice(0,7); m.set(k, round2((m.get(k)||0) + miaVac(t))); });
+  return [...m.keys()].sort().map(k=>`${fmtD(k===al.slice(0,7) ? al : k < al.slice(0,7) ? lastDay(k) : k+'-01')}: <b class="mono" style="color:var(--ink)">${eur(m.get(k))}</b>`).join('<br>');
+}
+function vacFinePrev(id){ const al = $('vf-al').value; $('vf-prev').innerHTML = al ? vacMesiPrev(id, al) : ''; }
+function chiudiVacanza(id){
+  const v = vacanze().find(x=>x.id===id); if(!v) return;
+  const sp = speseVac(id), ult = sp[sp.length-1].d > v.dal ? sp[sp.length-1].d : v.dal, al = $('vf-al').value;
+  if(!al) return toast('Scegli l\'ultimo giorno'); if(al < ult) return toast('L\'ultimo giorno non può essere prima dell\'ultima spesa');
+  v.chiusa = true; v.al = al; vacSync(id);
+  ui.vacAperta = ''; save(); closeSheet(); render(); toast(`Vacanza chiusa: ${eur(totVac(id))}`);
 }
 function riapriVacanza(id){
   const v = vacanze().find(x=>x.id===id); if(!v) return;
