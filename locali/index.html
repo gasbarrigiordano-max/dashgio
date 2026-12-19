@@ -96,6 +96,19 @@
   .pill.sec-pill{background:rgba(255,255,255,.12);border:1px solid rgba(255,176,122,.55);box-shadow:none;color:#fff}
   /* listini: finestra larga, immagine a tutta larghezza; toccandola si ingrandisce (e si scorre) */
   dialog.listino-dlg{width:min(760px,calc(100% - 24px))}
+  /* Capodanno */
+  dialog.cap-dlg{width:min(620px,calc(100% - 24px))}
+  .cp-sez{margin:12px 0 6px;font-size:12.5px;font-weight:700;color:rgba(255,255,255,.7)}
+  .cp-righe{display:flex;flex-direction:column;gap:6px}
+  .cp-riga{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:10px;align-items:center;padding:8px 10px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+  .cp-riga span{font-size:13.5px;font-weight:700;color:#fff;min-width:0}
+  .cp-riga span small{display:block;font-size:11.5px;font-weight:600;color:rgba(255,255,255,.6);margin-top:2px}
+  .cp-riga input{height:42px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:#fff;text-align:center;font-size:16px;width:100%;min-width:0}
+  .cp-tot{margin:10px 2px 4px;text-align:right;font-size:16px;font-weight:700;color:#ffb37a}
+  .cap-formule .cap-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .cap-formule .cap-h .stato{min-height:30px}
+  .cap-formule .r span{white-space:normal}
+  .cap-formule .r span small{display:block;font-weight:600;white-space:normal}
   .listino-dlg .filtri{margin:2px 0 8px}
   .li-nota{margin:0 0 8px;font-size:12px;color:rgba(255,255,255,.65)}
   .li-vista{max-height:calc(100vh - 230px);overflow:auto;border-radius:14px;background:#111;-webkit-overflow-scrolling:touch}
@@ -426,6 +439,42 @@
     </div>
   </form>
 </dialog>
+<!-- Capodanno: prenotazione (formule e quantità, acconto) e prezzi delle formule -->
+<dialog id="dlg-cap" class="cap-dlg" aria-labelledby="cp-tit">
+  <form class="box glass" id="form-cap" method="dialog" novalidate>
+    <div class="box-h"><h2 id="cp-tit">Nuova prenotazione</h2><button class="tondo" type="button" data-chiudi aria-label="Chiudi">✕</button></div>
+    <div class="campi">
+      <label class="tutta">Nome<input id="cp-nome" type="text" maxlength="80" autocomplete="off" placeholder="es. Marco Rossi (gruppo)"></label>
+      <label class="tutta">Telefono<input id="cp-tel" type="tel" maxlength="30" autocomplete="off" placeholder="es. 351 …"></label>
+    </div>
+    <p class="cp-sez">Formule · quante persone, tavoli o camere</p>
+    <div class="cp-righe" id="cp-righe"></div>
+    <p class="cp-tot mono" id="cp-tot">Totale 0,00 €</p>
+    <div class="campi">
+      <label>Acconto (€)<input id="cp-acconto" type="text" inputmode="decimal" autocomplete="off" placeholder="0"></label>
+      <label>Acconto con<select id="cp-metodo"><option value="cash">Cash</option><option value="pos">POS</option></select></label>
+      <label class="chk"><input id="cp-saldata" type="checkbox"> Saldata (pagato tutto)</label>
+      <label>Saldo con<select id="cp-msaldo"><option value="cash">Cash</option><option value="pos">POS</option></select></label>
+      <label class="tutta">Nota (facoltativa)<input id="cp-nota" type="text" maxlength="200" autocomplete="off" placeholder="es. tavolo vicino alla consolle, fascia 25-35"></label>
+    </div>
+    <p class="err" id="cp-err" role="alert"></p>
+    <div class="azioni">
+      <button class="sec rosso" type="button" id="cp-elimina" hidden>Elimina</button>
+      <span class="spazio"></span>
+      <button class="sec" type="button" data-chiudi>Annulla</button>
+      <button class="pill" type="submit" id="cp-salva">Salva</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="dlg-prezzi" class="cap-dlg" aria-labelledby="pz-tit">
+  <form class="box glass" id="form-prezzi" method="dialog" novalidate>
+    <div class="box-h"><h2 id="pz-tit">Prezzi del Capodanno</h2><button class="tondo" type="button" data-chiudi aria-label="Chiudi">✕</button></div>
+    <p class="cp-sez">Presi dalla pagina capodanno del sito: cambiali se cambiano lì.</p>
+    <div class="cp-righe" id="pz-righe"></div>
+    <p class="err" id="pz-err" role="alert"></p>
+    <div class="azioni"><span class="spazio"></span><button class="sec" type="button" data-chiudi>Annulla</button><button class="pill" type="submit">Salva</button></div>
+  </form>
+</dialog>
 <!-- listini dei locali (immagini in locali/listini/) -->
 <dialog id="dlg-listino" class="listino-dlg" aria-labelledby="li-tit">
   <div class="box glass">
@@ -554,6 +603,24 @@
     { id: "nice", nome: "Nice", perc: 15, logo: "loghi/nice.png" }, // percentuale da confermare (si cambia dal pulsante della percentuale)
   ];
   let TAVOLI = [], SPESE = [], SERATE = [], FISSE = [], INCASSI = [];
+  /* Capodanno di Zona Calda (dalla pagina capodanno del sito): formule con i prezzi e prenotazioni.
+     CAP = {formule:[{id, nome, nota, cent, unita:"persona"|"tavolo"|"camera"}], prenotazioni:[{id, nome, tel, righe:{formula:quantità},
+     acconto (cent), metodo "pos"|"cash", saldata, nota}]}. Le spese e gli incassi della sera restano nella serata del 31 dicembre. */
+  const CAP_DATA = "2026-12-31";
+  const CAP_BASE = [
+    { id: "redcarpet", nome: "Cena di gran gala Red Carpet", nota: "ore 20 · servita, tavolo tutta la notte, vino e brindisi", cent: 14900, unita: "persona" },
+    { id: "gold", nome: "Cena di gran gala Gold", nota: "ore 20 · servita, tavolo tutta la notte, vino e brindisi", cent: 13900, unita: "persona" },
+    { id: "buffettavolo", nome: "Cena buffet con tavolo", nota: "ore 21 · drink incluso", cent: 9900, unita: "persona" },
+    { id: "buffet", nome: "Cena buffet", nota: "ore 21 · drink incluso", cent: 6900, unita: "persona" },
+    { id: "dolci", nome: "Buffet di dolci e brindisi di mezzanotte", nota: "ore 21 · drink incluso", cent: 3900, unita: "persona" },
+    { id: "tavolodolci", nome: "Ingresso tavolo + buffet di dolci", nota: "ore 23", cent: 9000, unita: "persona" },
+    { id: "tavolo12", nome: "Tavolo da 10/12 persone", nota: "ore 23 · ingresso tavolo + buffet di dolci", cent: 100000, unita: "tavolo" },
+    { id: "ingresso", nome: "Ingresso + buffet di dolci", nota: "ore 00:30", cent: 2900, unita: "persona" },
+    { id: "doppia", nome: "Luxury room doppia", nota: "bottiglia di benvenuto in camera", cent: 18000, unita: "camera" },
+    { id: "tripla", nome: "Luxury room tripla", nota: "", cent: 23000, unita: "camera" },
+    { id: "navetta", nome: "Navetta", nota: "a persona · ritorno alle 4", cent: 3000, unita: "persona" },
+  ];
+  let CAP = { formule: CAP_BASE.map((x) => ({ ...x })), prenotazioni: [] };
   /* Checklist della serata: un modello uguale per tutte le serate (CHECK, modificabile dalla sezione "Checklist") più le voci
      aggiunte solo in una serata (serata.extra); le spunte stanno nella serata (serata.fatti), le voci del modello tolte solo
      da una serata in serata.tolte. Il modello di partenza segue il lavoro del sito (inviti, luogo, riserve, porta…). */
@@ -652,6 +719,15 @@
     SPESE = (d.spese || []).filter((x) => x && x.id && /^\d{4}-\d{2}-\d{2}$/.test(x.data) && Number.isInteger(x.cent) && x.cent > 0)
       .map((x) => ({ id: x.id, data: x.data, cent: x.cent, desc: String(x.desc || ""), cat: String(x.cat || "Altro"), serata: String(x.serata || ""), nota: String(x.nota || ""), pagata: !!x.pagata, chi: ZC_SOCI.includes(x.chi) ? x.chi : "", ripresa: ZC_SOCI.includes(x.chi) && !!x.ripresa, come: ["bonifico", "contanti"].includes(x.come) ? x.come : "",
         tipo: x.tipo === "fissa" ? "fissa" : "variabile", fissa: x.tipo === "fissa" && x.fissa ? String(x.fissa) : "", evento: x.evento ? String(x.evento) : "" }));
+    if (d.capodanno && typeof d.capodanno === "object") {
+      const c = d.capodanno, fo = Array.isArray(c.formule) && c.formule.length ? c.formule : CAP_BASE;
+      CAP = {
+        formule: fo.filter((x) => x && x.id && x.nome).map((x) => ({ id: String(x.id), nome: String(x.nome).slice(0, 80), nota: String(x.nota || "").slice(0, 120), cent: Number.isInteger(x.cent) && x.cent >= 0 ? x.cent : 0, unita: ["persona", "tavolo", "camera"].includes(x.unita) ? x.unita : "persona" })),
+        prenotazioni: (Array.isArray(c.prenotazioni) ? c.prenotazioni : []).filter((x) => x && x.id).map((x) => ({ id: String(x.id), nome: String(x.nome || "").slice(0, 80), tel: String(x.tel || "").slice(0, 30),
+          righe: Object.fromEntries(Object.entries(x.righe || {}).filter(([k, q]) => Number.isInteger(q) && q > 0).map(([k, q]) => [String(k), q])),
+          acconto: Number.isInteger(x.acconto) && x.acconto > 0 ? x.acconto : 0, metodo: x.metodo === "pos" ? "pos" : "cash", metodoSaldo: x.metodoSaldo === "pos" ? "pos" : x.metodoSaldo === "cash" ? "cash" : (x.metodo === "pos" ? "pos" : "cash"), saldata: !!x.saldata, nota: String(x.nota || "").slice(0, 200) })),
+      };
+    }
     INCASSI = (d.incassi || []).filter((x) => x && x.id && x.serata && Number.isInteger(x.cent) && x.cent > 0)
       .map((x) => ({ id: String(x.id), serata: String(x.serata), cent: x.cent, metodo: x.metodo === "pos" ? "pos" : "cash", cat: String(x.cat || "Altro").slice(0, 40), nota: String(x.nota || "").slice(0, 120) }));
     FISSE = (d.fisse || []).filter((x) => x && x.id && Number.isInteger(x.cent) && x.cent > 0)
@@ -683,10 +759,11 @@
     ...(CHECK ? { check: CHECK } : {}),
     spese: SPESE,
     incassi: INCASSI,
+    capodanno: CAP,
   });
   // salva; se non va, si torna allo stato di prima
   async function salva(cambia) {
-    const prima = { tav: JSON.stringify(TAVOLI), loc: JSON.stringify(VENUES), sp: JSON.stringify(SPESE), se: JSON.stringify(SERATE), fi: JSON.stringify(FISSE), ck: JSON.stringify(CHECK), inc: JSON.stringify(INCASSI) };
+    const prima = { tav: JSON.stringify(TAVOLI), loc: JSON.stringify(VENUES), sp: JSON.stringify(SPESE), se: JSON.stringify(SERATE), fi: JSON.stringify(FISSE), ck: JSON.stringify(CHECK), inc: JSON.stringify(INCASSI), cap: JSON.stringify(CAP) };
     cambia();
     const txt = testo();
     try {
@@ -695,7 +772,7 @@
       if (fin !== txt) { applica(fin); Cassaforte.adottato(COL, VOCE); }
       avviso("");
     } catch (e) {
-      TAVOLI = JSON.parse(prima.tav); SPESE = JSON.parse(prima.sp); SERATE = JSON.parse(prima.se); FISSE = JSON.parse(prima.fi); CHECK = JSON.parse(prima.ck); INCASSI = JSON.parse(prima.inc);
+      TAVOLI = JSON.parse(prima.tav); SPESE = JSON.parse(prima.sp); SERATE = JSON.parse(prima.se); FISSE = JSON.parse(prima.fi); CHECK = JSON.parse(prima.ck); INCASSI = JSON.parse(prima.inc); CAP = JSON.parse(prima.cap);
       JSON.parse(prima.loc).forEach((x, i) => Object.assign(VENUES[i], x));
       throw e;
     } finally {
@@ -1061,6 +1138,120 @@
   });
   $("li-vista").addEventListener("click", () => $("li-vista").classList.toggle("zoom"));
 
+  /* ---- Capodanno: prenotazioni e conti ---- */
+  const capFormula = (id) => CAP.formule.find((f) => f.id === id);
+  const totPren = (p) => Object.entries(p.righe || {}).reduce((a, [k, q]) => a + ((capFormula(k) || {}).cent || 0) * q, 0);
+  const incassatoPren = (p) => (p.saldata ? totPren(p) : Math.min(p.acconto || 0, totPren(p)));
+  // quanto è entrato con POS: l'acconto col suo metodo, il resto (se saldata) col metodo del saldo
+  const posPren = (p) => { const acc = Math.min(p.acconto || 0, totPren(p)); return (p.metodo === "pos" ? acc : 0) + (p.saldata && p.metodoSaldo === "pos" ? totPren(p) - acc : 0); };
+  const personePren = (p) => Object.entries(p.righe || {}).reduce((a, [k, q]) => { const f = capFormula(k); return a + (f && f.unita === "persona" && f.id !== "navetta" ? q : 0); }, 0);
+  const unitaTesto = (f, q) => q + " " + (f.unita === "tavolo" ? (q === 1 ? "tavolo" : "tavoli") : f.unita === "camera" ? (q === 1 ? "camera" : "camere") : (q === 1 ? "persona" : "persone"));
+  function disegnaCapodanno(kpi, rb, box) {
+    $("org-sera-h").hidden = false; $("org-sera-mod").hidden = true;
+    $("org-sera-tit").textContent = "Capodanno · Red Carpet Exclusive NYE 2027 · giovedì 31 dicembre · Hotel Roma Aurelia Antica";
+    const pr = CAP.prenotazioni, tot = pr.reduce((a, p) => a + totPren(p), 0), inc = pr.reduce((a, p) => a + incassatoPren(p), 0);
+    const pers = pr.reduce((a, p) => a + personePren(p), 0), nav = pr.reduce((a, p) => a + ((p.righe || {}).navetta || 0), 0);
+    kpi.appendChild(tile("Prenotazioni", "+ Aggiungi", String(pr.length), pr.length ? pers + (pers === 1 ? " persona" : " persone") + (nav ? " · navetta " + nav : "") : "Nessuna: tocca per aggiungerne una", true, [() => apriPrenotazione(null), "Aggiungi una prenotazione per Capodanno"]));
+    kpi.appendChild(tile("Totale prenotato", "Capodanno", soldi(tot), pr.length ? "dalle formule scelte" : "—"));
+    kpi.appendChild(tile("Incassato", "Acconti e saldi", soldi(inc), (() => { const pos = pr.reduce((a, p) => a + posPren(p), 0); return inc ? "POS " + soldi(pos) + " · Cash " + soldi(inc - pos) : "Niente ancora"; })()));
+    kpi.appendChild(tile("Da incassare", "Capodanno", soldi(tot - inc), pr.filter((p) => !p.saldata && totPren(p) > (p.acconto || 0)).length + " da saldare"));
+    // per formula: quante e quanto
+    const righe = CAP.formule.map((f) => { const q = pr.reduce((a, p) => a + ((p.righe || {})[f.id] || 0), 0); return [f.nome, f.cent * q, q ? unitaTesto(f, q) + " · " + soldi(f.cent) + (f.unita === "persona" ? " a persona" : "") : ""]; }).filter((r) => r[1]);
+    rb.appendChild(riepilogo("Per formula", righe, tot, "Le prenotazioni compaiono qui divise per formula."));
+    // le formule del sito con i prezzi (si cambiano)
+    const fo = el("div", "riep cap-formule"); const h = el("div", "cap-h"); h.appendChild(el("h3", "", "Formule e prezzi"));
+    const mod = el("button", "stato", "Cambia prezzi"); mod.type = "button"; mod.addEventListener("click", apriPrezzi); h.appendChild(mod); fo.appendChild(h);
+    CAP.formule.forEach((f) => { const r = el("div", "r"), sp = el("span", "", f.nome); if (f.nota) sp.appendChild(el("small", "", f.nota)); r.appendChild(sp); r.appendChild(el("b", "mono", soldi(f.cent) + (f.unita === "persona" ? " a pers." : ""))); fo.appendChild(r); });
+    rb.appendChild(fo);
+    // la serata del 31 dicembre (spese e incassi della sera)
+    const se = SERATE.find((x) => x.data === CAP_DATA), ln = el("div", "riep");
+    ln.appendChild(el("h3", "", "Spese e incassi della sera"));
+    ln.appendChild(el("div", "nulla", se ? "Le spese (sala, DJ, service…) e gli incassi della sera stanno nella serata del 31 dicembre." : "Crea la serata del 31 dicembre per segnare spese e incassi della sera."));
+    const bt = el("button", "stato anticipata", se ? "Apri " + se.nome : "Crea la serata del 31 dicembre"); bt.type = "button";
+    bt.addEventListener("click", () => { if (se) { zcSel = se.id; disegna(); return; } apriSerata(null); setTimeout(() => { try { $("se-nome").value = "Capodanno"; $("se-data").value = CAP_DATA; } catch (e) {} }, 30); });
+    ln.appendChild(bt); rb.appendChild(ln);
+    $("org-tit").textContent = pr.length ? "Prenotazioni · " + pr.length : "Prenotazioni";
+    if (!pr.length) { box.appendChild(el("div", "vuoto", "Nessuna prenotazione. Premi «Aggiungi prenotazione»: nome, telefono, formule e persone, navetta, acconto.")); return; }
+    const s = el("div", "serata");
+    pr.slice().sort((a, b) => a.nome.localeCompare(b.nome, "it")).forEach((p) => {
+      const r = el("div", "tav spesa"), t = totPren(p), resto = t - incassatoPren(p);
+      r.appendChild(el("span", "ic", sigla(p.nome || "?")));
+      const tt = el("div", "t"); tt.appendChild(el("div", "", p.nome || "Senza nome"));
+      tt.appendChild(el("small", "", [p.tel, Object.entries(p.righe || {}).map(([k, q]) => { const f = capFormula(k); return f ? f.nome.replace(/^Cena di gran gala /, "Gala ") + " ×" + q : ""; }).filter(Boolean).join(", "), p.nota].filter(Boolean).join(" · ")));
+      r.appendChild(tt);
+      const gb = el("div", "g"); gb.appendChild(el("b", "mono", soldi(t))); if (!p.saldata && p.acconto) gb.appendChild(el("small", "", "acconto " + soldi(p.acconto))); r.appendChild(gb);
+      const st = el("button", "stato " + (p.saldata || resto <= 0 ? "pagata" : "dapagare"), p.saldata || resto <= 0 ? "Saldata" : "Da saldare " + soldi(resto)); st.type = "button";
+      st.setAttribute("aria-label", (p.saldata ? "Saldata: segna da saldare" : "Segna saldata (" + (p.metodoSaldo === "pos" ? "POS" : "Cash") + ")") + " · " + (p.nome || ""));
+      st.addEventListener("click", () => salva(() => { const y = CAP.prenotazioni.find((z) => z.id === p.id); if (y) y.saldata = !y.saldata; }).catch((e) => avviso(msgErrore(e))));
+      r.appendChild(st);
+      const ap = el("button", "apri"); ap.type = "button"; ap.setAttribute("aria-label", "Modifica la prenotazione di " + (p.nome || ""));
+      ap.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
+      ap.addEventListener("click", () => apriPrenotazione(p)); r.appendChild(ap);
+      s.appendChild(r);
+    });
+    box.appendChild(s);
+  }
+  let prenMod = null;
+  function apriPrenotazione(p) {
+    prenMod = p || null;
+    $("cp-tit").textContent = p ? "Prenotazione · " + p.nome : "Nuova prenotazione";
+    $("cp-nome").value = p ? p.nome : ""; $("cp-tel").value = p ? p.tel : ""; $("cp-nota").value = p ? p.nota : "";
+    $("cp-acconto").value = p && p.acconto ? (p.acconto / 100).toFixed(2).replace(".", ",").replace(",00", "") : "";
+    $("cp-metodo").value = p ? p.metodo : "cash"; $("cp-msaldo").value = p ? p.metodoSaldo : "cash"; $("cp-saldata").checked = !!(p && p.saldata);
+    const g = $("cp-righe"); g.innerHTML = "";
+    CAP.formule.forEach((f) => {
+      const l = el("label", "cp-riga"), sp = el("span", "", f.nome); sp.appendChild(el("small", "", soldi(f.cent) + (f.unita === "persona" ? " a persona" : f.unita === "tavolo" ? " a tavolo" : " a camera") + (f.nota ? " · " + f.nota : "")));
+      const i = el("input"); i.type = "number"; i.min = "0"; i.max = "200"; i.inputMode = "numeric"; i.dataset.f = f.id; i.value = p && p.righe[f.id] ? p.righe[f.id] : ""; i.placeholder = "0";
+      i.setAttribute("aria-label", "Quante · " + f.nome); i.addEventListener("input", capAnteprima);
+      l.appendChild(sp); l.appendChild(i); g.appendChild(l);
+    });
+    $("cp-elimina").hidden = !p; $("cp-err").textContent = ""; capAnteprima();
+    $("dlg-cap").showModal();
+    setTimeout(() => $(p ? "cp-acconto" : "cp-nome").focus(), 30);
+  }
+  function righeModulo() { const r = {}; $("cp-righe").querySelectorAll("input").forEach((i) => { const q = parseInt(i.value, 10); if (q > 0) r[i.dataset.f] = Math.min(q, 200); }); return r; }
+  function capAnteprima() { const t = totPren({ righe: righeModulo() }); $("cp-tot").textContent = "Totale " + soldi(t); }
+  $("form-cap").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const err = $("cp-err"), nome = $("cp-nome").value.trim().replace(/\s+/g, " ").slice(0, 80), righe = righeModulo();
+    if (!nome) { err.textContent = "Scrivi il nome di chi prenota."; return; }
+    if (!Object.keys(righe).length) { err.textContent = "Scegli almeno una formula (quante persone, tavoli o camere)."; return; }
+    const acc = $("cp-acconto").value.trim() ? leggiEuro($("cp-acconto").value) : 0;
+    if (acc == null || acc < 0) { err.textContent = "Scrivi l'acconto, per esempio 100 o 250,50."; return; }
+    const dati = { nome, tel: $("cp-tel").value.trim().slice(0, 30), righe, acconto: acc || 0, metodo: $("cp-metodo").value === "pos" ? "pos" : "cash", metodoSaldo: $("cp-msaldo").value === "pos" ? "pos" : "cash", saldata: $("cp-saldata").checked, nota: $("cp-nota").value.trim().replace(/\s+/g, " ").slice(0, 200) };
+    const b = $("cp-salva"); b.disabled = true; b.textContent = "Salvo…"; err.textContent = "";
+    try {
+      const id = prenMod ? prenMod.id : nuovoId();
+      await salva(() => { if (prenMod) Object.assign(CAP.prenotazioni.find((z) => z.id === id) || {}, dati); else CAP.prenotazioni.push({ id, ...dati }); });
+      zcSel = "capodanno"; disegna(); $("dlg-cap").close();
+    } catch (x) { err.textContent = msgErrore(x); }
+    finally { b.disabled = false; b.textContent = "Salva"; }
+  });
+  $("cp-elimina").addEventListener("click", async () => {
+    if (!prenMod || !confirm("Eliminare la prenotazione di " + prenMod.nome + "?")) return;
+    const id = prenMod.id;
+    try { await salva(() => { CAP.prenotazioni = CAP.prenotazioni.filter((z) => z.id !== id); }); $("dlg-cap").close(); }
+    catch (x) { $("cp-err").textContent = msgErrore(x); }
+  });
+  // prezzi delle formule (presi dal sito; si cambiano qui)
+  function apriPrezzi() {
+    const g = $("pz-righe"); g.innerHTML = "";
+    CAP.formule.forEach((f) => {
+      const l = el("label", "cp-riga"), sp = el("span", "", f.nome); if (f.nota) sp.appendChild(el("small", "", f.nota));
+      const i = el("input"); i.type = "text"; i.inputMode = "decimal"; i.dataset.f = f.id; i.value = (f.cent / 100).toFixed(2).replace(".", ",").replace(",00", ""); i.setAttribute("aria-label", "Prezzo · " + f.nome);
+      l.appendChild(sp); l.appendChild(i); g.appendChild(l);
+    });
+    $("pz-err").textContent = ""; $("dlg-prezzi").showModal();
+  }
+  $("form-prezzi").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const nuovi = {}; let male = "";
+    $("pz-righe").querySelectorAll("input").forEach((i) => { const c = i.value.trim() === "" ? 0 : leggiEuro(i.value); if (c == null || c < 0) male = i.getAttribute("aria-label"); else nuovi[i.dataset.f] = c; });
+    if (male) { $("pz-err").textContent = "Controlla il prezzo: " + male.replace("Prezzo · ", ""); return; }
+    try { await salva(() => { CAP.formule.forEach((f) => { if (nuovi[f.id] != null) f.cent = nuovi[f.id]; }); }); $("dlg-prezzi").close(); }
+    catch (x) { $("pz-err").textContent = msgErrore(x); }
+  });
+
   // "Da pagare" → Bonifico o Cash
   let pagaSpesa = null;
   function apriPaga(x) {
@@ -1091,7 +1282,7 @@
   function disegnaOrg(v) {
     disegnaSito();
     $("org-check").hidden = true;
-    if (!["tutte", "generali", "fisse", "check"].includes(zcSel) && !SERATE.some((x) => x.id === zcSel)) zcSel = "tutte";
+    if (!["tutte", "generali", "fisse", "check", "capodanno"].includes(zcSel) && !SERATE.some((x) => x.id === zcSel)) zcSel = "tutte";
     $("nuovo").hidden = zcSel === "check";
     { const sr = SERATE.filter((x) => x.data >= isoOggi()).sort((a, b) => a.data.localeCompare(b.data))[0];
       const inSerata = SERATE.some((x) => x.id === zcSel);
@@ -1101,7 +1292,7 @@
       $("nuovo-prossima").hidden = !(inSerata || (zcSel === "tutte" && sr));
       if (inSerata) $("nuovo-prossima-t").textContent = "Aggiungi incasso";
       else if (sr) $("nuovo-prossima-t").textContent = "Spesa per la prossima serata · " + new Date(sr.data + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "short" }); }
-    $("nuovo-t").textContent = zcSel === "fisse" ? "Aggiungi spesa fissa" : zcSel === "tutte" ? "Spesa di tutte le serate" : "Aggiungi spesa";
+    $("nuovo-t").textContent = zcSel === "fisse" ? "Aggiungi spesa fissa" : zcSel === "tutte" ? "Spesa di tutte le serate" : zcSel === "capodanno" ? "Aggiungi prenotazione" : "Aggiungi spesa";
     $("org-fisse-manca").hidden = true;
     if (zcSel === "generali" && !speseDi("generali").length) zcSel = "tutte";
     // scelta della serata
@@ -1110,6 +1301,7 @@
     scelta("tutte", "Tutte le serate");
     scelta("fisse", "Spese fisse");
     scelta("check", "Checklist");
+    scelta("capodanno", "🥂 Capodanno");
     ordinate().forEach((x) => scelta(x.id, x.nome));
     if (speseDi("generali").length) scelta("generali", "Spese generali");
     const piu = el("button", "", "+ Serata"); piu.type = "button"; piu.addEventListener("click", () => apriSerata(null)); per.appendChild(piu);
@@ -1155,6 +1347,7 @@
       });
       return;
     }
+    if (zcSel === "capodanno") { disegnaCapodanno(kpi, rb, box); return; }
     if (zcSel === "check") { // il modello della checklist, uguale per tutte le serate
       $("org-sera-h").hidden = false; $("org-sera-mod").hidden = true;
       $("org-sera-tit").textContent = "Checklist · uguale per ogni serata";
@@ -1360,7 +1553,7 @@
     apriSpesa(null, sr.id);
   });
   $("fab-spesa").addEventListener("click", () => { if (SERATE.some((x) => x.id === zcSel)) apriSpesa(null, zcSel); });
-  $("nuovo").addEventListener("click", () => ((trova(corrente) || {}).org ? (zcSel === "fisse" || zcSel === "tutte" ? apriFissa(null) : apriSpesa(null)) : apriTavolo(null)));
+  $("nuovo").addEventListener("click", () => ((trova(corrente) || {}).org ? (zcSel === "capodanno" ? apriPrenotazione(null) : zcSel === "fisse" || zcSel === "tutte" ? apriFissa(null) : apriSpesa(null)) : apriTavolo(null)));
 
   // aggiungi o modifica un incasso di una serata (POS o Cash)
   let incassoMod = null;
