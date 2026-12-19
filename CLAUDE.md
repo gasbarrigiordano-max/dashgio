@@ -70,8 +70,11 @@ pagamento, saldo = anno prima). Riepilogo per anno: versato, di cui acconti, per
 le uscite con categoria Tasse/Imposte/F24 già segnate.
 Bilancio › Vacanze (su telefono in Altro, su schermo largo voce "Vacanze"; sezione `vacanze`: [{id, nome, dal, al, chiusa}]):
 le spese della vacanza sono movimenti con `vac` = id (cat "Vacanze", sub = nome, det = categoria): muovono conto/carta ma
-`spesa(t)` = 0. "Fine vacanza" crea il totale (`vacTot`, id `vac_<id>`) alla data d'inizio (mese d'inizio anche se finisce
-il mese dopo), che conta nelle uscite e non muove soldi; `vacSync` lo tiene aggiornato; "Riapri" lo toglie. Acquisto di gruppo anche
+`spesa(t)` = 0 e non compaiono nei Movimenti né nel Mensile (`periodTx`, Mensile e `mxMov` escludono `t.vac`): si vedono solo
+nella pagina Vacanze. "Fine vacanza" chiede l'ultimo giorno (`v.al`) e crea un totale per ogni mese (`vacTot`, id
+`vac_<id>_<AAAA-MM>`): la spesa di quel mese all'ultimo giorno del mese, quella del mese di fine al giorno di fine (es. 31 gennaio
+e 5 febbraio). Contano nelle uscite e non muovono soldi; `vacSync` li tiene aggiornati; "Riapri" li toglie. Le vacanze chiuse col
+vecchio totale unico (`vac_<id>`) passano ai totali per mese una volta (`vacMigra`, segno `S.opz.vacMesi`). Acquisto di gruppo anche
 sulle spese della vacanza (`quota`, rimborsi `t:'rb'` con `gid`): nel totale conta la mia quota (`miaVac`).
 
 Pulsante "Cancella" (Dashboard › Impostazioni, una volta sola): svuota Locali (`locali/locali`) e lo nasconde; nel Bilancio
