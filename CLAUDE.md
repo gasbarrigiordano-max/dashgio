@@ -49,6 +49,12 @@ riquadri Incassi (POS/Cash) e Utile (incassi − spese), elenco prima delle spes
 In "Tutte le serate": incassi e utile totali e "Incassi per serata". Dentro una serata c'è anche il "+" tondo fisso in basso a
 destra (`#fab-spesa`, resta lì scorrendo) che aggiunge una spesa a quella serata. In "Tutte le serate"
 accanto a "Spesa di tutte le serate" c'è "Spesa per la prossima serata" (serata già scelta).
+Capodanno (scelta "🥂 Capodanno" in Zona Calda, `zcSel="capodanno"`; dati `capodanno` nella stessa voce = `CAP`): formule con
+prezzi presi dalla pagina capodanno del sito (`CAP_BASE`: gala Red Carpet 149, Gold 139, buffet con tavolo 99, buffet 69, dolci 39,
+ingresso tavolo 90, tavolo 10/12 1.000, ingresso 29, camere 180/230, navetta 30; "Cambia prezzi") e prenotazioni (nome, tel,
+`righe` = {formula: quantità}, acconto + metodo POS/Cash, `metodoSaldo`, `saldata`, nota). Riquadri: prenotazioni e persone,
+totale prenotato, incassato (POS/Cash), da incassare; riepilogo per formula. Spese e incassi della sera restano nella serata del
+31 dicembre (pulsante per aprirla o crearla).
 Zona Calda è anche l'altro progetto: il sito zonacaldaclubuse.it (repo `sito-zonacalda`: lista, inviti, porta, staff,
 backstage, regia, Foglio Google). Nella sezione ci sono i link alle sue pagine. Le serate si creano dall'app ("+ Serata");
 `ZC_SERATE` (locali/index.html) ha quelle di partenza (28 novembre). Loghi in `locali/loghi/` con i colori originali (non adattati come sul sito Elite); Sunbay ancora da avere.
