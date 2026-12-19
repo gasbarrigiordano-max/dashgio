@@ -21,7 +21,8 @@ La Dashboard la controlla: se sul sito ce n'è una diversa si ricarica da sola, 
 
 Vedi README.md. `locali/` è la dashboard da PR (prima nel repo dashboard-locali, ora integrata qui):
 tavoli per serata e percentuale calcolata da sola, dati in `bilancio/{uid}/locali/locali`.
-Percentuali: Room 26 15%, In Space 20% (HYN sul sito Elite), Grotta Aurelia 15%, Sunbay 15%. Zona Calda non è un
+Percentuali: Room 26 15%, In Space 20% (HYN sul sito Elite), Grotta Aurelia 15%, Sunbay 15%, Nice 15% (da confermare; logo
+`loghi/nice.png` dal suo listino). Zona Calda non è un
 locale ma un'organizzazione: niente tavoli e tutto diviso per serata. `serate` (id, nome, data) e `spese` (data, importo,
 descrizione, categoria, serata = id o "" per le spese generali, nota, pagata) nella stessa voce; riepiloghi per serata
 (Tutte le serate: confronto tra serate e categorie; una serata: totale, da pagare, per categoria, elenco).
@@ -52,7 +53,7 @@ Zona Calda è anche l'altro progetto: il sito zonacaldaclubuse.it (repo `sito-zo
 backstage, regia, Foglio Google). Nella sezione ci sono i link alle sue pagine. Le serate si creano dall'app ("+ Serata");
 `ZC_SERATE` (locali/index.html) ha quelle di partenza (28 novembre). Loghi in `locali/loghi/` con i colori originali (non adattati come sul sito Elite); Sunbay ancora da avere.
 Listini dei locali: pulsante "Listino" in Locali → finestra con i listini (immagini in `locali/listini/`, elenco `LISTINI` in
-locali/index.html: Room 26 distillati e champagne, Nice; il Nice non è un locale della dashboard). Si apre su quello del
+locali/index.html: Room 26 distillati e champagne, Nice). Si apre su quello del
 locale in vista; toccando l'immagine si ingrandisce. Per aggiungerne uno: immagine webp in `locali/listini/` e una riga in `LISTINI`.
 Le percentuali si cambiano: per locale (bottone della percentuale sulle schede della Panoramica, o matita del locale;
 vale per i tavoli nuovi) e tavolo per tavolo (campo Percentuale nel modulo del tavolo).
