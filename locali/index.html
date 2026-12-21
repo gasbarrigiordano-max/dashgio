@@ -104,7 +104,6 @@
   .cp-riga span{font-size:13.5px;font-weight:700;color:#fff;min-width:0}
   .cp-riga span small{display:block;font-size:11.5px;font-weight:600;color:rgba(255,255,255,.6);margin-top:2px}
   .cp-riga input{height:42px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:#fff;text-align:center;font-size:16px;width:100%;min-width:0}
-  .cp-riga.tre{grid-template-columns:minmax(0,1fr) 84px 62px;gap:8px}
   .cp-tot{margin:10px 2px 4px;text-align:right;font-size:16px;font-weight:700;color:#ffb37a}
   .cap-formule .cap-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
   .cap-formule .cap-h .stato{min-height:30px}
@@ -469,9 +468,8 @@
 </dialog>
 <dialog id="dlg-prezzi" class="cap-dlg" aria-labelledby="pz-tit">
   <form class="box glass" id="form-prezzi" method="dialog" novalidate>
-    <div class="box-h"><h2 id="pz-tit">Prezzi e percentuali del Capodanno</h2><button class="tondo" type="button" data-chiudi aria-label="Chiudi">✕</button></div>
-    <div class="campi"><label class="tutta">Percentuale di guadagno su tutto (%)<input id="pz-perc" type="text" inputmode="decimal" autocomplete="off" placeholder="10"></label></div>
-    <p class="cp-sez">Prezzi presi dalla pagina capodanno del sito (cambiali se cambiano lì) · % solo se per quella formula è diversa</p>
+    <div class="box-h"><h2 id="pz-tit">Prezzi del Capodanno</h2><button class="tondo" type="button" data-chiudi aria-label="Chiudi">✕</button></div>
+    <p class="cp-sez">Presi dalla pagina capodanno del sito: cambiali se cambiano lì.</p>
     <div class="cp-righe" id="pz-righe"></div>
     <p class="err" id="pz-err" role="alert"></p>
     <div class="azioni"><span class="spazio"></span><button class="sec" type="button" data-chiudi>Annulla</button><button class="pill" type="submit">Salva</button></div>
@@ -623,9 +621,10 @@
     { id: "tripla", nome: "Luxury room tripla", nota: "", cent: 23000, unita: "camera" },
     { id: "navetta", nome: "Navetta", nota: "a persona · ritorno alle 4", cent: 3000, unita: "persona" },
   ];
-  // percentuale di guadagno: CAP.perc su tutto (circa 10%), f.perc per una formula se diversa (null = quella di tutto)
-  const CAP_PERC = 10;
-  let CAP = { perc: CAP_PERC, formule: CAP_BASE.map((x) => ({ ...x })), prenotazioni: [] };
+  let CAP = { formule: CAP_BASE.map((x) => ({ ...x })), prenotazioni: [] };
+  // le cene (per contare quante persone cenano con noi): le formule "Cena …"
+  const CAP_CENE = ["redcarpet", "gold", "buffettavolo", "buffet"];
+  const isCena = (f) => !!f && (CAP_CENE.includes(f.id) || /^cena\b/i.test(f.nome));
   /* Checklist della serata: un modello uguale per tutte le serate (CHECK, modificabile dalla sezione "Checklist") più le voci
      aggiunte solo in una serata (serata.extra); le spunte stanno nella serata (serata.fatti), le voci del modello tolte solo
      da una serata in serata.tolte. Il modello di partenza segue il lavoro del sito (inviti, luogo, riserve, porta…). */
@@ -726,10 +725,8 @@
         tipo: x.tipo === "fissa" ? "fissa" : "variabile", fissa: x.tipo === "fissa" && x.fissa ? String(x.fissa) : "", evento: x.evento ? String(x.evento) : "" }));
     if (d.capodanno && typeof d.capodanno === "object") {
       const c = d.capodanno, fo = Array.isArray(c.formule) && c.formule.length ? c.formule : CAP_BASE;
-      const pc = (v) => (typeof v === "number" && v >= 0 && v <= 100 ? Math.round(v * 100) / 100 : null);
       CAP = {
-        perc: pc(c.perc) ?? CAP_PERC,
-        formule: fo.filter((x) => x && x.id && x.nome).map((x) => ({ id: String(x.id), nome: String(x.nome).slice(0, 80), nota: String(x.nota || "").slice(0, 120), cent: Number.isInteger(x.cent) && x.cent >= 0 ? x.cent : 0, unita: ["persona", "tavolo", "camera"].includes(x.unita) ? x.unita : "persona" , perc: pc(x.perc)})),
+        formule: fo.filter((x) => x && x.id && x.nome).map((x) => ({ id: String(x.id), nome: String(x.nome).slice(0, 80), nota: String(x.nota || "").slice(0, 120), cent: Number.isInteger(x.cent) && x.cent >= 0 ? x.cent : 0, unita: ["persona", "tavolo", "camera"].includes(x.unita) ? x.unita : "persona" })),
         prenotazioni: (Array.isArray(c.prenotazioni) ? c.prenotazioni : []).filter((x) => x && x.id).map((x) => ({ id: String(x.id), nome: String(x.nome || "").slice(0, 80), tel: String(x.tel || "").slice(0, 30),
           righe: Object.fromEntries(Object.entries(x.righe || {}).filter(([k, q]) => Number.isInteger(q) && q > 0).map(([k, q]) => [String(k), q])),
           acconto: Number.isInteger(x.acconto) && x.acconto > 0 ? x.acconto : 0, metodo: CAP_METODI[x.metodo] ? x.metodo : "cash", metodoSaldo: CAP_METODI[x.metodoSaldo] ? x.metodoSaldo : (CAP_METODI[x.metodo] ? x.metodo : "cash"), saldata: !!x.saldata, nota: String(x.nota || "").slice(0, 200) })),
@@ -1147,11 +1144,7 @@
 
   /* ---- Capodanno: prenotazioni e conti ---- */
   const capFormula = (id) => CAP.formule.find((f) => f.id === id);
-  const percDi = (f) => (f && f.perc != null ? f.perc : CAP.perc);
-  const guadPren = (p) => Math.round(Object.entries(p.righe || {}).reduce((a, [k, q]) => { const f = capFormula(k); return a + (f ? f.cent * q * percDi(f) / 100 : 0); }, 0));
-  // sull'incassato: la stessa parte del guadagno (acconto o tutto se saldata)
-  const guadIncPren = (p) => { const t = totPren(p); return t ? Math.round(guadPren(p) * incassatoPren(p) / t) : 0; };
-  const percTesto = (v) => String(v).replace(".", ",") + "%";
+  const cenePren = (p) => Object.entries(p.righe || {}).reduce((a, [k, q]) => a + (isCena(capFormula(k)) ? q : 0), 0);
   const totPren = (p) => Object.entries(p.righe || {}).reduce((a, [k, q]) => a + ((capFormula(k) || {}).cent || 0) * q, 0);
   const incassatoPren = (p) => (p.saldata ? totPren(p) : Math.min(p.acconto || 0, totPren(p)));
   // quanto è entrato con un metodo: l'acconto col suo metodo, il resto (se saldata) col metodo del saldo
@@ -1167,15 +1160,16 @@
     kpi.appendChild(tile("Totale prenotato", "Capodanno", soldi(tot), pr.length ? "dalle formule scelte" : "—"));
     kpi.appendChild(tile("Incassato", "Acconti e saldi", soldi(inc), (() => { if (!inc) return "Niente ancora"; return Object.keys(CAP_METODI).map((m) => [m, pr.reduce((a, p) => a + metodoPren(p, m), 0)]).filter(([m, v]) => v || m !== "bonifico").sort((a, b) => ["pos", "cash", "bonifico"].indexOf(a[0]) - ["pos", "cash", "bonifico"].indexOf(b[0])).map(([m, v]) => CAP_METODI[m] + " " + soldi(v)).join(" · "); })()));
     kpi.appendChild(tile("Da incassare", "Capodanno", soldi(tot - inc), pr.filter((p) => !p.saldata && totPren(p) > (p.acconto || 0)).length + " da saldare"));
-    { const g = pr.reduce((a, p) => a + guadPren(p), 0), gi = pr.reduce((a, p) => a + guadIncPren(p), 0), diverse = CAP.formule.some((f) => f.perc != null && f.perc !== CAP.perc);
-      kpi.appendChild(tile("Guadagno", percTesto(CAP.perc) + (diverse ? " (alcune diverse)" : " su tutto"), soldi(g), pr.length ? "sull'incassato " + soldi(gi) : "Tocca per cambiare la percentuale", false, [apriPrezzi, "Cambia percentuale e prezzi del Capodanno"])); }
+    { const cene = pr.reduce((a, p) => a + cenePren(p), 0);
+      const det = CAP.formule.filter(isCena).map((f) => [f, pr.reduce((a, p) => a + ((p.righe || {})[f.id] || 0), 0)]).filter(([, q]) => q).map(([f, q]) => { const n = f.nome.replace(/^Cena di gran gala /, "Gala ").replace(/^Cena /, ""); return n.charAt(0).toUpperCase() + n.slice(1) + " " + q; }).join(" · ");
+      kpi.appendChild(tile("Cene prenotate", "persone a cena", String(cene), cene ? det : "Nessuna cena ancora")); }
     // per formula: quante e quanto
-    const righe = CAP.formule.map((f) => { const q = pr.reduce((a, p) => a + ((p.righe || {})[f.id] || 0), 0); return [f.nome, f.cent * q, q ? unitaTesto(f, q) + " · " + soldi(f.cent) + (f.unita === "persona" ? " a persona" : "") + " · guadagno " + soldi(Math.round(f.cent * q * percDi(f) / 100)) + " (" + percTesto(percDi(f)) + ")" : ""]; }).filter((r) => r[1]);
+    const righe = CAP.formule.map((f) => { const q = pr.reduce((a, p) => a + ((p.righe || {})[f.id] || 0), 0); return [f.nome, f.cent * q, q ? unitaTesto(f, q) + " · " + soldi(f.cent) + (f.unita === "persona" ? " a persona" : "") : ""]; }).filter((r) => r[1]);
     rb.appendChild(riepilogo("Per formula", righe, tot, "Le prenotazioni compaiono qui divise per formula."));
     // le formule del sito con i prezzi (si cambiano)
-    const fo = el("div", "riep cap-formule"); const h = el("div", "cap-h"); h.appendChild(el("h3", "", "Formule e prezzi · guadagno " + percTesto(CAP.perc)));
-    const mod = el("button", "stato", "Prezzi e %"); mod.type = "button"; mod.addEventListener("click", apriPrezzi); h.appendChild(mod); fo.appendChild(h);
-    CAP.formule.forEach((f) => { const r = el("div", "r"), sp = el("span", "", f.nome); if (f.nota) sp.appendChild(el("small", "", f.nota)); if (f.perc != null && f.perc !== CAP.perc) sp.appendChild(el("small", "", "guadagno " + percTesto(f.perc))); r.appendChild(sp); r.appendChild(el("b", "mono", soldi(f.cent) + (f.unita === "persona" ? " a pers." : ""))); fo.appendChild(r); });
+    const fo = el("div", "riep cap-formule"); const h = el("div", "cap-h"); h.appendChild(el("h3", "", "Formule e prezzi"));
+    const mod = el("button", "stato", "Cambia prezzi"); mod.type = "button"; mod.addEventListener("click", apriPrezzi); h.appendChild(mod); fo.appendChild(h);
+    CAP.formule.forEach((f) => { const r = el("div", "r"), sp = el("span", "", f.nome); if (f.nota) sp.appendChild(el("small", "", f.nota)); r.appendChild(sp); r.appendChild(el("b", "mono", soldi(f.cent) + (f.unita === "persona" ? " a pers." : ""))); fo.appendChild(r); });
     rb.appendChild(fo);
     // la serata del 31 dicembre (spese e incassi della sera)
     const se = SERATE.find((x) => x.data === CAP_DATA), ln = el("div", "riep");
@@ -1193,7 +1187,7 @@
       const tt = el("div", "t"); tt.appendChild(el("div", "", p.nome || "Senza nome"));
       tt.appendChild(el("small", "", [p.tel, Object.entries(p.righe || {}).map(([k, q]) => { const f = capFormula(k); return f ? f.nome.replace(/^Cena di gran gala /, "Gala ") + " ×" + q : ""; }).filter(Boolean).join(", "), p.nota].filter(Boolean).join(" · ")));
       r.appendChild(tt);
-      const gb = el("div", "g"); gb.appendChild(el("b", "mono", soldi(t))); gb.appendChild(el("small", "", "guadagno " + soldi(guadPren(p)))); gb.appendChild(el("small", "", p.saldata ? "saldo " + CAP_METODI[p.metodoSaldo] : (p.acconto ? "acconto " + soldi(p.acconto) + " " + CAP_METODI[p.metodo] + " · saldo " : "saldo ") + CAP_METODI[p.metodoSaldo])); r.appendChild(gb);
+      const gb = el("div", "g"); gb.appendChild(el("b", "mono", soldi(t))); gb.appendChild(el("small", "", p.saldata ? "saldo " + CAP_METODI[p.metodoSaldo] : (p.acconto ? "acconto " + soldi(p.acconto) + " " + CAP_METODI[p.metodo] + " · saldo " : "saldo ") + CAP_METODI[p.metodoSaldo])); r.appendChild(gb);
       const st = el("button", "stato " + (p.saldata || resto <= 0 ? "pagata" : "dapagare"), p.saldata || resto <= 0 ? "Saldata" : "Da saldare " + soldi(resto)); st.type = "button";
       st.setAttribute("aria-label", (p.saldata ? "Saldata: segna da saldare" : "Segna saldata (" + CAP_METODI[p.metodoSaldo] + ")") + " · " + (p.nome || ""));
       st.addEventListener("click", () => salva(() => { const y = CAP.prenotazioni.find((z) => z.id === p.id); if (y) y.saldata = !y.saldata; }).catch((e) => avviso(msgErrore(e))));
@@ -1253,23 +1247,16 @@
     CAP.formule.forEach((f) => {
       const l = el("label", "cp-riga"), sp = el("span", "", f.nome); if (f.nota) sp.appendChild(el("small", "", f.nota));
       const i = el("input"); i.type = "text"; i.inputMode = "decimal"; i.dataset.f = f.id; i.value = (f.cent / 100).toFixed(2).replace(".", ",").replace(",00", ""); i.setAttribute("aria-label", "Prezzo · " + f.nome);
-      const pc = el("input"); pc.type = "text"; pc.inputMode = "decimal"; pc.className = "pz-pc"; pc.dataset.p = f.id; pc.value = f.perc != null ? String(f.perc).replace(".", ",") : ""; pc.placeholder = percTesto(CAP.perc); pc.setAttribute("aria-label", "Percentuale · " + f.nome);
-      l.classList.add("tre"); l.appendChild(sp); l.appendChild(i); l.appendChild(pc); g.appendChild(l);
+      l.appendChild(sp); l.appendChild(i); g.appendChild(l);
     });
-    $("pz-perc").value = String(CAP.perc).replace(".", ",");
     $("pz-err").textContent = ""; $("dlg-prezzi").showModal();
   }
   $("form-prezzi").addEventListener("submit", async (e) => {
     e.preventDefault();
     const nuovi = {}; let male = "";
-    const leggiPerc = (v) => { v = String(v).trim().replace("%", "").replace(",", "."); if (v === "") return ""; const n = Number(v); return isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 100) / 100 : null; };
-    const pg = leggiPerc($("pz-perc").value);
-    if (pg === null || pg === "") { $("pz-err").textContent = "Scrivi la percentuale su tutto, per esempio 10."; return; }
-    const perc = {};
     $("pz-righe").querySelectorAll("input[data-f]").forEach((i) => { const c = i.value.trim() === "" ? 0 : leggiEuro(i.value); if (c == null || c < 0) male = i.getAttribute("aria-label"); else nuovi[i.dataset.f] = c; });
-    $("pz-righe").querySelectorAll("input[data-p]").forEach((i) => { const v = leggiPerc(i.value); if (v === null) male = male || i.getAttribute("aria-label"); else perc[i.dataset.p] = v === "" || v === pg ? null : v; });
     if (male) { $("pz-err").textContent = "Controlla: " + male.replace(" · ", " di "); return; }
-    try { await salva(() => { CAP.perc = pg; CAP.formule.forEach((f) => { if (nuovi[f.id] != null) f.cent = nuovi[f.id]; if (f.id in perc) f.perc = perc[f.id]; }); }); $("dlg-prezzi").close(); }
+    try { await salva(() => { CAP.formule.forEach((f) => { if (nuovi[f.id] != null) f.cent = nuovi[f.id]; }); }); $("dlg-prezzi").close(); }
     catch (x) { $("pz-err").textContent = msgErrore(x); }
   });
 
