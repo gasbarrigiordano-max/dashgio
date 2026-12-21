@@ -622,9 +622,9 @@
     { id: "navetta", nome: "Navetta", nota: "a persona · ritorno alle 4", cent: 3000, unita: "persona" },
   ];
   let CAP = { formule: CAP_BASE.map((x) => ({ ...x })), prenotazioni: [] };
-  // le cene (per contare quante persone cenano con noi): le formule "Cena …"
-  const CAP_CENE = ["redcarpet", "gold", "buffettavolo", "buffet"];
-  const isCena = (f) => !!f && (CAP_CENE.includes(f.id) || /^cena\b/i.test(f.nome));
+  // persone che entrano: ogni ticket a persona (cene, dolci, ingressi) = 1, il tavolo da 10/12 = 10, camere e navetta = 0
+  const CAP_TAVOLO_PERSONE = 10;
+  const postiDi = (f) => (!f || f.id === "navetta" || f.unita === "camera" ? 0 : f.unita === "tavolo" ? CAP_TAVOLO_PERSONE : 1);
   /* Checklist della serata: un modello uguale per tutte le serate (CHECK, modificabile dalla sezione "Checklist") più le voci
      aggiunte solo in una serata (serata.extra); le spunte stanno nella serata (serata.fatti), le voci del modello tolte solo
      da una serata in serata.tolte. Il modello di partenza segue il lavoro del sito (inviti, luogo, riserve, porta…). */
@@ -1144,25 +1144,24 @@
 
   /* ---- Capodanno: prenotazioni e conti ---- */
   const capFormula = (id) => CAP.formule.find((f) => f.id === id);
-  const cenePren = (p) => Object.entries(p.righe || {}).reduce((a, [k, q]) => a + (isCena(capFormula(k)) ? q : 0), 0);
   const totPren = (p) => Object.entries(p.righe || {}).reduce((a, [k, q]) => a + ((capFormula(k) || {}).cent || 0) * q, 0);
   const incassatoPren = (p) => (p.saldata ? totPren(p) : Math.min(p.acconto || 0, totPren(p)));
   // quanto è entrato con un metodo: l'acconto col suo metodo, il resto (se saldata) col metodo del saldo
   const metodoPren = (p, m) => { const acc = Math.min(p.acconto || 0, totPren(p)); return (p.metodo === m ? acc : 0) + (p.saldata && p.metodoSaldo === m ? totPren(p) - acc : 0); };
-  const personePren = (p) => Object.entries(p.righe || {}).reduce((a, [k, q]) => { const f = capFormula(k); return a + (f && f.unita === "persona" && f.id !== "navetta" ? q : 0); }, 0);
+  const personePren = (p) => Object.entries(p.righe || {}).reduce((a, [k, q]) => a + postiDi(capFormula(k)) * q, 0);
   const unitaTesto = (f, q) => q + " " + (f.unita === "tavolo" ? (q === 1 ? "tavolo" : "tavoli") : f.unita === "camera" ? (q === 1 ? "camera" : "camere") : (q === 1 ? "persona" : "persone"));
   function disegnaCapodanno(kpi, rb, box) {
     $("org-sera-h").hidden = false; $("org-sera-mod").hidden = true;
     $("org-sera-tit").textContent = "Capodanno · Red Carpet Exclusive NYE 2027 · giovedì 31 dicembre · Hotel Roma Aurelia Antica";
     const pr = CAP.prenotazioni, tot = pr.reduce((a, p) => a + totPren(p), 0), inc = pr.reduce((a, p) => a + incassatoPren(p), 0);
     const pers = pr.reduce((a, p) => a + personePren(p), 0), nav = pr.reduce((a, p) => a + ((p.righe || {}).navetta || 0), 0);
-    kpi.appendChild(tile("Prenotazioni", "+ Aggiungi", String(pr.length), pr.length ? pers + (pers === 1 ? " persona" : " persone") + (nav ? " · navetta " + nav : "") : "Nessuna: tocca per aggiungerne una", true, [() => apriPrenotazione(null), "Aggiungi una prenotazione per Capodanno"]));
+    kpi.appendChild(tile("Prenotazioni", "+ Aggiungi", String(pr.length), pr.length ? (nav ? "navetta " + nav + " · " : "") + "tocca per aggiungerne una" : "Nessuna: tocca per aggiungerne una", true, [() => apriPrenotazione(null), "Aggiungi una prenotazione per Capodanno"]));
     kpi.appendChild(tile("Totale prenotato", "Capodanno", soldi(tot), pr.length ? "dalle formule scelte" : "—"));
     kpi.appendChild(tile("Incassato", "Acconti e saldi", soldi(inc), (() => { if (!inc) return "Niente ancora"; return Object.keys(CAP_METODI).map((m) => [m, pr.reduce((a, p) => a + metodoPren(p, m), 0)]).filter(([m, v]) => v || m !== "bonifico").sort((a, b) => ["pos", "cash", "bonifico"].indexOf(a[0]) - ["pos", "cash", "bonifico"].indexOf(b[0])).map(([m, v]) => CAP_METODI[m] + " " + soldi(v)).join(" · "); })()));
     kpi.appendChild(tile("Da incassare", "Capodanno", soldi(tot - inc), pr.filter((p) => !p.saldata && totPren(p) > (p.acconto || 0)).length + " da saldare"));
-    { const cene = pr.reduce((a, p) => a + cenePren(p), 0);
-      const det = CAP.formule.filter(isCena).map((f) => [f, pr.reduce((a, p) => a + ((p.righe || {})[f.id] || 0), 0)]).filter(([, q]) => q).map(([f, q]) => { const n = f.nome.replace(/^Cena di gran gala /, "Gala ").replace(/^Cena /, ""); return n.charAt(0).toUpperCase() + n.slice(1) + " " + q; }).join(" · ");
-      kpi.appendChild(tile("Cene prenotate", "persone a cena", String(cene), cene ? det : "Nessuna cena ancora")); }
+    { const det = CAP.formule.filter((f) => postiDi(f)).map((f) => [f, pr.reduce((a, p) => a + ((p.righe || {})[f.id] || 0), 0)]).filter(([, q]) => q)
+        .map(([f, q]) => { const n = f.nome.replace(/^Cena di gran gala /, "Gala ").replace(/^Cena /, "").replace(/^Buffet di dolci e brindisi di mezzanotte$/, "Dolci e brindisi"); return n.charAt(0).toUpperCase() + n.slice(1) + " " + (f.unita === "tavolo" ? q + " (" + q * postiDi(f) + " pers.)" : q); }).join(" · ");
+      kpi.appendChild(tile("Persone prenotate", "tutti gli ingressi", String(pers), pers ? det : "Nessun ingresso ancora")); }
     // per formula: quante e quanto
     const righe = CAP.formule.map((f) => { const q = pr.reduce((a, p) => a + ((p.righe || {})[f.id] || 0), 0); return [f.nome, f.cent * q, q ? unitaTesto(f, q) + " · " + soldi(f.cent) + (f.unita === "persona" ? " a persona" : "") : ""]; }).filter((r) => r[1]);
     rb.appendChild(riepilogo("Per formula", righe, tot, "Le prenotazioni compaiono qui divise per formula."));
