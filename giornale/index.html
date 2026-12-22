@@ -608,6 +608,9 @@
     padding:9px 0; border-bottom:1px solid var(--navy-line); cursor:pointer;
   }
   .history-row:last-child{border-bottom:none;}
+  .history-row.con-durata{flex-wrap:wrap; row-gap:2px;}
+  .history-row .hr-durata{flex-basis:100%; font-size:11px; color:var(--ink-faint); line-height:1.35;}
+  .history-row .hr-durata b{color:var(--ink); font-weight:600;}
   .history-row .hr-date{font-size:11.5px; color:var(--ink); font-family:'IBM Plex Mono',monospace; flex:1.3;}
   .history-row .hr-hours{font-size:11.5px; color:var(--teal); font-family:'IBM Plex Mono',monospace; flex:1; text-align:center;}
   .history-row .hr-price{font-size:12.5px; color:var(--brass-bright); font-family:'IBM Plex Mono',monospace; flex:1; text-align:right;}
@@ -4707,9 +4710,9 @@ function vaTagliandoRowHtml() {
   const part = vState.parts.tagliando || { history: [] };
   const sorted = [...part.history].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
   const last = sorted[0];
-  const sub = last ? `${fmtDate(last.date)}${last.km ? ' · ' + last.km.toLocaleString('it-IT') + ' km' : ''}` : 'Nessun tagliando registrato';
+  const sub = last ? `${fmtDate(last.date)}${last.km ? ' · ' + last.km.toLocaleString('it-IT') + ' km' : ''}${durataPrecedente(sorted, 'km', 'km').replace('il precedente', 'dal precedente')}` : 'Nessun tagliando registrato';
   const historyHtml = sorted.length
-    ? sorted.map(h => `<div class="history-row" onclick="vaOpenTagliandoModal('${h.id}')"><div class="hr-date">${fmtDate(h.date)}</div><div class="hr-hours">${[h.km ? h.km.toLocaleString('it-IT') + ' km' : '', h.location ? escapeHtml(h.location) : ''].filter(Boolean).join(' · ')}</div><div class="hr-price">${h.price != null ? fmtEUR(h.price) : '—'}</div></div>`).join('')
+    ? sorted.map((h, i) => { const d = durataHtml(durataPezzo(sorted, i, 'km', 'km', vState.settings.kmTotali || null).replace(/^Durato/, 'Fino al successivo').replace(/^In uso da/, 'Dall\'ultimo')); return `<div class="history-row${d ? ' con-durata' : ''}" onclick="vaOpenTagliandoModal('${h.id}')"><div class="hr-date">${fmtDate(h.date)}</div><div class="hr-hours">${[h.km ? h.km.toLocaleString('it-IT') + ' km' : '', h.location ? escapeHtml(h.location) : ''].filter(Boolean).join(' · ')}</div><div class="hr-price">${h.price != null ? fmtEUR(h.price) : '—'}</div>${d}</div>`; }).join('')
     : `<div class="field-hint">Nessuno storico ancora.</div>`;
   const subPartsHtml = TAGLIANDO_SUBPARTS.map(vaPartRowHtml).join('');
   return `<div class="part-row" id="part-row-va-tagliando">
@@ -4726,13 +4729,44 @@ function vaTagliandoRowHtml() {
     </div>
   </div>`;
 }
+/* Quanto è durato ogni pezzo: dal suo cambio al cambio dopo (km, o ore per il motore del gommone, e tempo).
+   storico = cambi dal più recente; ora = km (o ore) di adesso per il pezzo in uso. */
+function fmtTempo(da, a) {
+  if (!da || !a || a < da) return '';
+  const d1 = new Date(da + 'T00:00:00'), d2 = new Date(a + 'T00:00:00');
+  let mesi = (d2.getFullYear() - d1.getFullYear()) * 12 + d2.getMonth() - d1.getMonth() - (d2.getDate() < d1.getDate() ? 1 : 0);
+  if (mesi < 1) { const g = Math.round((d2 - d1) / 864e5); return !g ? '' : g === 1 ? '1 giorno' : g + ' giorni'; }
+  const anni = Math.floor(mesi / 12); mesi %= 12;
+  return [anni ? anni + (anni === 1 ? ' anno' : ' anni') : '', mesi ? mesi + (mesi === 1 ? ' mese' : ' mesi') : ''].filter(Boolean).join(' e ');
+}
+// sempre col punto delle migliaia (toLocaleString non lo mette sotto 10.000)
+const fmtMigliaia = v => { const [a, d] = String(Math.round(v * 10) / 10).split('.'); return a.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (d ? ',' + d : ''); };
+function durataPezzo(storico, i, campo, unita, ora) {
+  const h = storico[i], dopo = storico[i - 1], fmt = v => fmtMigliaia(v) + ' ' + unita;
+  const v = h && h[campo] != null ? h[campo] : null;
+  if (dopo) {
+    const v2 = dopo[campo] != null ? dopo[campo] : null, n = v != null && v2 != null && v2 >= v ? v2 - v : null, t = fmtTempo(h.date, dopo.date);
+    if (n == null && !t) return '';
+    return `Durato ${n != null ? '<b>' + fmt(n) + '</b>' : ''}${n != null && t ? ' · ' : ''}${t}`;
+  }
+  const oggi = todayISO(), n = v != null && ora != null && ora > v ? ora - v : null, t = fmtTempo(h.date, oggi);
+  if (n == null && !t) return '';
+  return `In uso da ${n != null ? '<b>' + fmt(n) + '</b>' : ''}${n != null && t ? ' · ' : ''}${t}`;
+}
+const durataHtml = (txt) => txt ? `<div class="hr-durata">${txt}</div>` : '';
+// nel titolo chiuso: quanto ha fatto il pezzo prima di quello in uso
+function durataPrecedente(storico, campo, unita) {
+  if (storico.length < 2) return '';
+  const a = storico[1][campo], b = storico[0][campo];
+  return a != null && b != null && b >= a ? ' · il precedente ' + fmtMigliaia(b - a) + '\u00a0' + unita : '';
+}
 function vaPartRowHtml(p) {
   const part = vState.parts[p.key] || { history: [] };
   const sorted = [...part.history].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
   const last = sorted[0];
-  const sub = last ? `${fmtDate(last.date)}${last.km ? ' · ' + last.km.toLocaleString('it-IT') + ' km' : ''}` : 'Nessun cambio registrato';
+  const sub = last ? `${fmtDate(last.date)}${last.km ? ' · ' + last.km.toLocaleString('it-IT') + ' km' : ''}${durataPrecedente(sorted, 'km', 'km')}` : 'Nessun cambio registrato';
   const historyHtml = sorted.length
-    ? sorted.map(h => `<div class="history-row" onclick="vaOpenPartModal('${p.key}','${escapeHtml(p.label)}','${h.id}')"><div class="hr-date">${fmtDate(h.date)}</div><div class="hr-hours">${h.km ? h.km.toLocaleString('it-IT') + ' km' : ''}</div><div class="hr-price">${h.price != null ? fmtEUR(h.price) : '—'}</div></div>`).join('')
+    ? sorted.map((h, i) => { const d = durataHtml(durataPezzo(sorted, i, 'km', 'km', vState.settings.kmTotali || null)); return `<div class="history-row${d ? ' con-durata' : ''}" onclick="vaOpenPartModal('${p.key}','${escapeHtml(p.label)}','${h.id}')"><div class="hr-date">${fmtDate(h.date)}</div><div class="hr-hours">${h.km ? h.km.toLocaleString('it-IT') + ' km' : ''}</div><div class="hr-price">${h.price != null ? fmtEUR(h.price) : '—'}</div>${d}</div>`; }).join('')
     : `<div class="field-hint">Nessuno storico ancora.</div>`;
   const codeHtml = p.codeLabel ? `
       <div class="detail-item" style="margin-bottom:10px; cursor:pointer;" onclick="event.stopPropagation(); vaOpenCodeModal('${p.key}','${escapeHtml(p.label)}','${p.codeLabel}')"><span class="k">${p.codeLabel}</span><span class="v" style="font-size:13px;">${part.code ? escapeHtml(part.code) : '—'}</span></div>` : '';
@@ -8090,7 +8124,7 @@ function renderStandardParts() {
       <div class="part-row-header" onclick="togglePartRow('${key}')">
         <div>
           <div class="part-row-name">${p.label}</div>
-          <div class="part-row-sub">Ultimo cambio: ${lastChange ? fmtDate(lastChange) : 'mai registrato'}</div>
+          <div class="part-row-sub">Ultimo cambio: ${lastChange ? fmtDate(lastChange) : 'mai registrato'}${durataPrecedente(history, 'hours', 'h')}</div>
         </div>
         <svg class="part-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9l6 6 6-6"/></svg>
       </div>
@@ -8107,7 +8141,8 @@ function renderStandardParts() {
 
         <div class="section-label" style="margin-top:20px;">Storico cambi</div>
         <div class="history-list">
-          ${history.length ? history.map(h => {
+          ${history.length ? history.map((h, i) => {
+            const dur = durataHtml(durataPezzo(history, i, 'hours', 'h', totalEngineHours()));
             let priceCell;
             if (cfg.pricingMode !== 'simple' && h.unitPrice) {
               const unitSuffix = cfg.pricingMode === 'liter' ? '/L' : '/pz';
@@ -8119,10 +8154,11 @@ function renderStandardParts() {
               priceCell = `<div class="hr-price">${h.price != null ? fmtEUR(h.price) : '—'}</div>`;
             }
             return `
-            <div class="history-row" onclick="event.stopPropagation(); openHistoryModal('${key}','${h.id}')">
+            <div class="history-row${dur ? ' con-durata' : ''}" onclick="event.stopPropagation(); openHistoryModal('${key}','${h.id}')">
               <div class="hr-date">${h.date ? fmtDate(h.date) : '—'}</div>
               <div class="hr-hours">${h.hours != null ? h.hours + ' h' : '—'}</div>
               ${priceCell}
+              ${dur}
             </div>`;
           }).join('') : `<div class="field-hint">Nessun cambio registrato ancora.</div>`}
         </div>

@@ -109,6 +109,9 @@ Spese dei mezzi segnate nel Bilancio → copia in Mezzi (`mezziSync`): importo v
 (`isGomme`: "gomm"/"pneumatic" nel dettaglio o nella nota) vanno in Manutenzione ordinaria e nello storico del pezzo Gomme
 (`<mezzo>_parts`, `registroDi`), dove in Mezzi si segnano i km; le copie vecchie si correggono al caricamento (`correggiCategorie`).
 In Mezzi accanto alla data delle spese (anche in "Attività recente") c'è il pagamento e "3 rate PayPal da …" (`fmtPaymentSub`).
+Durata dei pezzi (Mezzi › Manutenzione, ordinaria e straordinaria, tagliando e componenti; motore del gommone in ore): sotto ogni
+cambio "Durato X km · N anni e M mesi" fino al cambio dopo, sull'ultimo "In uso da" (km del veicolo `kmTotali`, ore `totalEngineHours`),
+e nel titolo "il precedente X km" (`durataPezzo`, `durataPrecedente`, `fmtTempo`, `fmtMigliaia`).
 
 Finestre e fogli (Dashboard, Bilancio, Palestra, Lavoro, Locali, Mezzi) non si chiudono toccando fuori: solo ✕, Annulla o
 Salva (si chiudevano per sbaglio). Larghezza: Panoramica fino a 1680 px, dentro un'app la scheda fino a 2200 px; Bilancio
