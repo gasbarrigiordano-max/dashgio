@@ -3268,12 +3268,28 @@ const CAT_VECCHIE = ['documenti', 'ricambi', 'rimessaggio', 'dotazioni', 'spese_
 const SINONIMI_MEZZI = [[/benzina|gasolio|diesel|carburante|rifornim|^pieno/, 'carburante'], [/manutenzione straordinaria/, 'manutenzione_str'], [/^tagliando/, 'tagliando'],
   [/^manutenzione( ordinaria)?$/, 'manutenzione'], [/^revision/, 'revisione'], [/ormeggi|posto barca|rimessagg/, 'ormeggio'],
   [/assicuraz|\brca\b|polizza/, 'assicurazione'], [/bollo.*carrello|carrello.*bollo/, 'bollo_carrello'], [/^bollo/, 'bollo'],
-  [/^lavori$/, 'lavori'], [/^acquist/, 'acquisto'], [/^(spese )?varie$|^altr[oei]$|^documenti/, 'altro']];
+  [/^lavori$/, 'lavori'], [/gomm|pneumatic/, 'manutenzione'], [/^acquist/, 'acquisto'], [/^(spese )?varie$|^altr[oei]$|^documenti/, 'altro']];
 // categorie aggiunte da qui (voci nuove dei mezzi): {gommone:[{id,label}], auto:[…]…}, condivise con Mezzi (categorieExtra)
 const extraDi = m => ((bordo.extra||{})[m.mezzo]||[]);
 const detDi = (m, cat) => m.det[cat] || (extraDi(m).find(c=>c.id===cat)||{}).label || null;
 const idExtra = det => 'x_' + String(det).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
 let extraNuove = [];
+// gomme (nel dettaglio o nella nota): manutenzione ordinaria, e il cambio va nel registro "Gomme" di Mezzi (dove si segnano i km)
+const isGomme = t => !!t && /gomm|pneumatic/i.test((t.det||'') + ' ' + (t.note||''));
+const gommeMezzo = (m, t) => !!m && m.mezzo!=='gommone' && (isGomme(t) || /_parts$/.test(t.mzReg||'')); // già nel registro Gomme: ci resta
+const catMezziT = (m, t) => gommeMezzo(m, t) ? 'manutenzione' : catMezzi(m, t.det);
+// quanto costa la spesa per Mezzi: anche se pagata a rate (inRate) o di una vacanza, il prezzo vero (o la mia quota)
+const mzImporto = t => round2(t.quota!=null ? t.quota : t.amt);
+// "Pagato con" e rate per Mezzi: a rate → servizio (PayPal…), numero e importo delle rate, conto/carta da cui escono
+function pagMezzi(t){
+  const r = t.rata && S.rate.find(x=>x.id===t.rata);
+  if(r){
+    const da = r.carta ? 'k:'+r.carta : r.conto ? 'c:'+r.conto : '', lab = da ? pagLabel(r.carta ? {carta:r.carta} : {pag:'conto', conto:r.conto}) : '';
+    return {pagId:da || null, paymentMethod:lab || null, installments:true, installmentCount:r.n||null, installmentAmount:r.rata||null, installmentService:r.tipo||null};
+  }
+  const v = pagValue(t);
+  return {pagId:v || null, paymentMethod:v ? pagLabel(t) || null : null, installments:false, installmentCount:null, installmentAmount:null, installmentService:null};
+}
 function catMezzi(m, det){
   const esatta = Object.keys(m.det).find(k=>m.det[k]===det && !CAT_VECCHIE.includes(k)) || Object.keys(m.det).find(k=>m.det[k]===det);
   if(esatta) return esatta;
@@ -3306,20 +3322,29 @@ async function listaMezzi(ek){ const v = await Cassaforte.leggi('giornale', ek);
    gommone, Manutenzione straordinaria → ricambi "Altro" del motore (engineParts.altro); auto/SH/moto, Manutenzione
    ordinaria o straordinaria → voci di manutenzione del mezzo (<mezzo>_manutenzione). La voce è collegata alla spesa
    (expenseId), quindi in Mezzi prezzo e data cambiano insieme. t.mzReg = registro in cui sta. */
-function registroDi(m, cat){
+function registroDi(m, cat, t){
   if(m.mezzo==='gommone') return cat==='manutenzione' ? 'engineParts' : null;
+  if(cat==='manutenzione' && gommeMezzo(m, t)) return m.mezzo + '_parts';
   return ['manutenzione','manutenzione_str'].includes(cat) ? m.mezzo + '_manutenzione' : null;
 }
 async function leggiMotore(){ const v = await Cassaforte.leggi('giornale', 'engineParts'); return v ? JSON.parse(v) : null; }
 async function registroTogli(k, id){
   if(k==='engineParts'){ const ep = await leggiMotore(); if(!ep || !(ep.altro||[]).some(x=>x.id===id)) return; ep.altro = ep.altro.filter(x=>x.id!==id); await Cassaforte.scrivi('giornale', k, JSON.stringify(ep)); }
+  else if(/_parts$/.test(k)){ const v = await Cassaforte.leggi('giornale', k), p = v ? JSON.parse(v) : null; const h = p && p.gomme && p.gomme.history; if(!h || !h.some(x=>x.id===id)) return; p.gomme.history = h.filter(x=>x.id!==id); await Cassaforte.scrivi('giornale', k, JSON.stringify(p)); }
   else { const l = await listaMezzi(k); if(l.some(x=>x.id===id)) await Cassaforte.scrivi('giornale', k, JSON.stringify(l.filter(x=>x.id!==id))); }
 }
 async function registroScrivi(t, m, e){
-  const id = 'bil_' + t.id, k = m && e ? registroDi(m, e.category) : null;
+  const id = 'bil_' + t.id, k = m && e ? registroDi(m, e.category, t) : null;
   if(t.mzReg && t.mzReg!==k){ await registroTogli(t.mzReg, id); delete t.mzReg; }
   if(!k) return;
-  if(k==='engineParts'){
+  if(/_parts$/.test(k)){
+    // il cambio gomme nello storico del pezzo "Gomme": data, prezzo e pagamento da qui, i km si segnano in Mezzi (restano)
+    const v = await Cassaforte.leggi('giornale', k), p = v ? JSON.parse(v) : {};
+    p.gomme = p.gomme || {history:[]}; p.gomme.history = p.gomme.history || [];
+    const voce = {id, bil:t.id, date:t.d, price:e.amount, expenseId:id, pagId:e.pagId||null, paymentMethod:e.paymentMethod||null, installments:!!e.installments, installmentCount:e.installmentCount||null, installmentAmount:e.installmentAmount||null, installmentService:e.installmentService||null};
+    const i = p.gomme.history.findIndex(x=>x.id===id); if(i>=0) p.gomme.history[i] = {...p.gomme.history[i], ...voce}; else p.gomme.history.push({km:null, purchaseDate:null, note:t.note||'', excluded:false, ...voce});
+    await Cassaforte.scrivi('giornale', k, JSON.stringify(p));
+  } else if(k==='engineParts'){
     const ep = await leggiMotore(); if(!ep) return; // Mezzi non ha ancora il motore: niente da fare
     ep.altro = ep.altro || [];
     const voce = {id, bil:t.id, name:t.note || 'Manutenzione straordinaria', lastChangeDate:t.d, price:e.amount, expenseId:id};
@@ -3339,7 +3364,7 @@ async function mezziSync(t, eliminata){
     // tolta dalla lista dove stava (eliminata, spostata su un altro mezzo o non più dei mezzi)
     if(t.mz && (!m || m.ek!==t.mz)){ const l = await listaMezzi(t.mz); await Cassaforte.scrivi('giornale', t.mz, JSON.stringify(l.filter(e=>e.id!==id))); }
     if(m){
-      const l = await listaMezzi(m.ek), e = {id, bil:t.id, date:t.d, amount:round2(spesa(t)), category:catMezzi(m, t.det), note:t.note || t.det || '', excluded:false};
+      const l = await listaMezzi(m.ek), e = {id, bil:t.id, date:t.d, amount:mzImporto(t), category:catMezziT(m, t), note:t.note || t.det || '', excluded:false, ...pagMezzi(t)};
       await salvaCategorieExtra();
       const i = l.findIndex(x=>x.id===id); if(i>=0) l[i] = {...l[i], ...e}; else l.push(e);
       await Cassaforte.scrivi('giornale', m.ek, JSON.stringify(l));
@@ -3429,8 +3454,8 @@ async function copiaMezziVecchi(dati){
       const mie = daCopiare.filter(t=>mezzoDi(t).ek===m.ek); if(!mie.length) continue;
       const l = await listaMezzi(m.ek), ora = Date.now();
       mie.forEach(t=>{
-        if(l.some(e=>e.date===t.d && Math.abs((e.amount||0) - spesa(t)) < 0.01 && !e.bil)){ saltate++; return; }
-        l.push({id:'bil_'+t.id, bil:t.id, date:t.d, amount:round2(spesa(t)), category:catMezzi(m, t.det), note:t.note || t.det || '', excluded:false});
+        if(l.some(e=>e.date===t.d && Math.abs((e.amount||0) - mzImporto(t)) < 0.01 && !e.bil)){ saltate++; return; }
+        l.push({id:'bil_'+t.id, bil:t.id, date:t.d, amount:mzImporto(t), category:catMezziT(m, t), note:t.note || t.det || '', excluded:false, ...pagMezzi(t)});
         t.mz = m.ek; t.mzT = ora; copiate++;
       });
       await Cassaforte.scrivi('giornale', m.ek, JSON.stringify(l));
@@ -3475,15 +3500,19 @@ function prossimaDomanda(){ setTimeout(()=>{ if(daRecuperare) chiediRecupero(); 
 async function correggiCategorie(dati){
   if(!CLOUD || !cloud.key) return;
   try {
+    // gomme già in Mezzi come "Acquisti" o senza il registro Gomme: si rifà la copia (categoria, pagamento, registro)
+    for(const t of S.tx.filter(t=>t.mz && gommeMezzo(BORDO_IMP.find(x=>x.ek===t.mz), t) && !/_parts$/.test(t.mzReg||''))){ await mezziSync(t); }
     for(const t of S.tx.filter(t=>t.mz && !t.mzReg)){
       const m = BORDO_IMP.find(x=>x.ek===t.mz), e = m && (Array.isArray(dati[m.ek]) ? dati[m.ek] : []).find(x=>x && x.bil===t.id);
-      if(e && registroDi(m, e.category)){ await registroScrivi(t, m, e); save(); try { if(parent!==window) parent.postMessage({tipo:'mezzi-ricarica'}, location.origin); } catch(x){} }
+      if(e && registroDi(m, e.category, t)){ await registroScrivi(t, m, e); save(); try { if(parent!==window) parent.postMessage({tipo:'mezzi-ricarica'}, location.origin); } catch(x){} }
     }
     for(const m of BORDO_IMP){
       if(!(Array.isArray(dati[m.ek]) ? dati[m.ek] : []).some(e=>e && e.bil)) continue;
       const l = await listaMezzi(m.ek); let k = 0; // letta adesso: non si riscrive una lista vecchia
       l.forEach(e=>{ if(!e || !e.bil) return; const t = S.tx.find(x=>x.id===e.bil); if(!t) return;
-        const giusta = catMezzi(m, t.det); if(e.category!==giusta && m.det[e.category]===m.det[giusta]){ e.category = giusta; k++; } });
+        const giusta = catMezziT(m, t); if(e.category!==giusta && m.det[e.category]===m.det[giusta]){ e.category = giusta; k++; }
+        // "Pagato con" e rate mancanti o cambiati (copie fatte prima che si portassero in Mezzi)
+        const pg = pagMezzi(t); if(['pagId','installmentCount','installmentService'].some(c=>(e[c]??null)!==pg[c]) || !!e.installments!==pg.installments || (pg.paymentMethod && !e.paymentMethod)){ Object.assign(e, pg); k++; } });
       if(k) await Cassaforte.scrivi('giornale', m.ek, JSON.stringify(l));
       if(k) try { if(parent!==window) parent.postMessage({tipo:'mezzi-ricarica'}, location.origin); } catch(e){}
     }
@@ -3503,7 +3532,7 @@ function bordoRientro(dati){
     }
     const {e, m} = x, det = detDi(m, e.category) || t.det;
     if(e.excluded || estrattoChiuso(t)) return;
-    if(round2(spesa(t))!==round2(e.amount) || t.d!==e.date || t.det!==det || t.sub!==m.voce || t.mz!==m.ek){
+    if(mzImporto(t)!==round2(e.amount) || t.d!==e.date || t.det!==det || t.sub!==m.voce || t.mz!==m.ek){
       applyPag(t,-1); Object.assign(t, {d:e.date, det, sub:m.voce, mz:m.ek}); if(t.quota==null) t.amt = round2(e.amount); else t.quota = round2(e.amount); applyPag(t); k++;
     }
   });

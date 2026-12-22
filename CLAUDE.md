@@ -104,6 +104,11 @@ Mezzi: "Pagamento a rate" (numero rate + servizio) anche nei moduli con "Pagato 
 tagliando, manutenzione, bollo, assicurazione, revisione, carrello, dotazioni; non i rifornimenti; le Spese l'avevano già):
 `pagRateCampi`, `pagGet`/`pagSet` → `installments`, `installmentCount`, `installmentService` sulla scheda e sulla spesa. Bilancio
 ne fa un piano rate (importo ÷ rate, prima rata un mese dopo), anche per una spesa già importata e messa a rate dopo.
+Spese dei mezzi segnate nel Bilancio → copia in Mezzi (`mezziSync`): importo vero anche se a rate (`mzImporto`, non `spesa(t)`),
+"Pagato con" e rate (`pagMezzi`: pagId, paymentMethod, installments/Count/Amount/Service dal piano `t.rata`). Le gomme
+(`isGomme`: "gomm"/"pneumatic" nel dettaglio o nella nota) vanno in Manutenzione ordinaria e nello storico del pezzo Gomme
+(`<mezzo>_parts`, `registroDi`), dove in Mezzi si segnano i km; le copie vecchie si correggono al caricamento (`correggiCategorie`).
+In Mezzi accanto alla data delle spese (anche in "Attività recente") c'è il pagamento e "3 rate PayPal da …" (`fmtPaymentSub`).
 
 Finestre e fogli (Dashboard, Bilancio, Palestra, Lavoro, Locali, Mezzi) non si chiudono toccando fuori: solo ✕, Annulla o
 Salva (si chiudevano per sbaglio). Larghezza: Panoramica fino a 1680 px, dentro un'app la scheda fino a 2200 px; Bilancio
