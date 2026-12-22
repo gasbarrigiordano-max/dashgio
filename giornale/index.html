@@ -4196,7 +4196,7 @@ function vaRenderDashboard() {
       const cat = VEHICLE_CAT_MAP[it.category] || { icon: '🚗', label: it.category };
       return `<div class="activity-item" style="cursor:pointer" onclick="vaOpenExpenseModal('${it.id}')">
         <div class="cat-badge">${cat.icon}</div>
-        <div class="activity-info"><div class="activity-title">${cat.label}${it.note ? ' · ' + escapeHtml(it.note) : ''}</div><div class="activity-sub">${fmtDate(it.date)}</div></div>
+        <div class="activity-info"><div class="activity-title">${cat.label}${it.note ? ' · ' + escapeHtml(it.note) : ''}</div><div class="activity-sub">${fmtDate(it.date)}${fmtPaymentSub(it)}</div></div>
         <div class="activity-amount">${fmtExpenseAmount(it.amount, it.excluded)}</div>
       </div>`;
     }
@@ -6191,7 +6191,7 @@ function fmtExpenseAmount(amount, excluded) {
 function fmtPaymentSub(e) {
   const parts = [];
   if (e.paymentMethod) parts.push(e.paymentMethod);
-  if (e.installments && e.installmentCount) parts.push(`${e.installmentCount} rate${e.installmentAmount ? ' da ' + fmtEUR(e.installmentAmount) : ''}`);
+  if (e.installments && e.installmentCount) parts.push(`${e.installmentCount} rate${e.installmentService ? ' ' + e.installmentService : ''}${e.installmentAmount ? ' da ' + fmtEUR(e.installmentAmount) : ''}`);
   return parts.length ? ' · ' + parts.join(' · ') : '';
 }
 function fmtDate(iso) {
