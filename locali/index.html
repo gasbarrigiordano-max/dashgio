@@ -104,6 +104,12 @@
   .cp-riga span{font-size:13.5px;font-weight:700;color:#fff;min-width:0}
   .cp-riga span small{display:block;font-size:11.5px;font-weight:600;color:rgba(255,255,255,.6);margin-top:2px}
   .cp-riga input{height:42px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:#fff;text-align:center;font-size:16px;width:100%;min-width:0}
+  .ord-riga{grid-template-columns:minmax(0,1fr) auto}
+  .ord-nome{display:flex;align-items:center;gap:10px}
+  .ord-nome .lg{width:34px;height:34px;flex:none}
+  .ord-frecce{display:flex;gap:6px}
+  .ord-frecce .tondo{width:40px;height:40px;font-size:18px}
+  .ord-frecce .tondo:disabled{opacity:.3}
   .cp-tot{margin:10px 2px 4px;text-align:right;font-size:16px;font-weight:700;color:#ffb37a}
   .cap-formule .cap-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
   .cap-formule .cap-h .stato{min-height:30px}
@@ -360,6 +366,10 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>
         <span>Listino</span>
       </button>
+      <button class="pill sec-pill" type="button" id="b-ordina" hidden>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4"/></svg>
+        <span>Ordina</span>
+      </button>
     </div>
 
     <p class="avviso" id="avviso" hidden></p>
@@ -464,6 +474,15 @@
       <button class="sec" type="button" data-chiudi>Annulla</button>
       <button class="pill" type="submit" id="cp-salva">Salva</button>
     </div>
+  </form>
+</dialog>
+<dialog id="dlg-ordina" class="cap-dlg" aria-labelledby="or-tit">
+  <form class="box glass" id="form-ordina" method="dialog" novalidate>
+    <div class="box-h"><h2 id="or-tit">Ordina i locali</h2><button class="tondo" type="button" data-chiudi aria-label="Chiudi">✕</button></div>
+    <p class="cp-sez">Sposta i locali con le frecce: lo stesso ordine vale nella barra e nella Panoramica.</p>
+    <div class="cp-righe" id="or-righe"></div>
+    <p class="err" id="or-err" role="alert"></p>
+    <div class="azioni"><span class="spazio"></span><button class="sec" type="button" data-chiudi>Annulla</button><button class="pill" type="submit" id="or-salva">Salva</button></div>
   </form>
 </dialog>
 <dialog id="dlg-prezzi" class="cap-dlg" aria-labelledby="pz-tit">
@@ -707,6 +726,12 @@
     let d = null;
     try { d = JSON.parse(txt); } catch (e) {}
     if (!d) return;
+    // l'ordine dei locali è quello salvato (scelto con "Ordina"); quelli nuovi non ancora salvati vanno in fondo
+    if (Array.isArray(d.locali) && d.locali.length) {
+      const pos = new Map(d.locali.filter((x) => x && x.id).map((x, i) => [x.id, i]));
+      const prima = VENUES.map((v) => v.id);
+      VENUES.sort((a, b) => (pos.has(a.id) ? pos.get(a.id) : 1000 + prima.indexOf(a.id)) - (pos.has(b.id) ? pos.get(b.id) : 1000 + prima.indexOf(b.id)));
+    }
     (d.locali || []).forEach((x) => {
       const v = x && trova(x.id);
       if (!v) return;
@@ -777,7 +802,7 @@
       avviso("");
     } catch (e) {
       TAVOLI = JSON.parse(prima.tav); SPESE = JSON.parse(prima.sp); SERATE = JSON.parse(prima.se); FISSE = JSON.parse(prima.fi); CHECK = JSON.parse(prima.ck); INCASSI = JSON.parse(prima.inc); CAP = JSON.parse(prima.cap);
-      JSON.parse(prima.loc).forEach((x, i) => Object.assign(VENUES[i], x));
+      { const perId = new Map(VENUES.map((v) => [v.id, v])); VENUES.splice(0, VENUES.length, ...JSON.parse(prima.loc).map((x) => Object.assign(perId.get(x.id), x))); }
       throw e;
     } finally {
       disegna();
@@ -866,6 +891,7 @@
   function disegnaTutto() {
     disegnaNav();
     const isAll = corrente === "all";
+    $("b-ordina").hidden = !isAll;
     const v = isAll ? null : trova(corrente);
     const esclusa = !!(v && v.esclusa);
     const nomeMese = mese.toLocaleDateString("it-IT", { month: "long", year: "numeric" });
@@ -1135,6 +1161,32 @@
     const v = $("li-vista"); v.classList.remove("zoom"); v.scrollTop = 0; v.scrollLeft = 0;
   }
   // si apre sul listino del locale in vista (se ne ha uno), se no sull'ultimo guardato
+  // ordine dei locali: frecce su e giù, si salva con Salva
+  let ordBozza = [];
+  function disegnaOrdine() {
+    const g = $("or-righe"); g.innerHTML = "";
+    ordBozza.forEach((id, i) => {
+      const v = trova(id), r = el("div", "cp-riga ord-riga");
+      const n = el("span", "ord-nome"); n.appendChild(logo(v)); n.appendChild(el("b", "", v.nome)); r.appendChild(n);
+      const fr = el("span", "ord-frecce");
+      [["↑", -1, "Sposta su"], ["↓", 1, "Sposta giù"]].forEach(([t, d, lab]) => {
+        const b = el("button", "tondo", t); b.type = "button"; b.setAttribute("aria-label", lab + " · " + v.nome);
+        b.disabled = i + d < 0 || i + d >= ordBozza.length;
+        b.addEventListener("click", () => { const j = i + d; [ordBozza[i], ordBozza[j]] = [ordBozza[j], ordBozza[i]]; disegnaOrdine(); const f = $("or-righe").querySelectorAll(".ord-riga")[j]; if (f) { const x = f.querySelectorAll("button")[d < 0 ? 0 : 1]; (x.disabled ? f.querySelector("button:not([disabled])") : x)?.focus(); } });
+        fr.appendChild(b);
+      });
+      r.appendChild(fr); g.appendChild(r);
+    });
+  }
+  $("b-ordina").addEventListener("click", () => { ordBozza = VENUES.map((v) => v.id); $("or-err").textContent = ""; disegnaOrdine(); $("dlg-ordina").showModal(); });
+  $("form-ordina").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const b = $("or-salva"); b.disabled = true;
+    try { await salva(() => { const perId = new Map(VENUES.map((v) => [v.id, v])); VENUES.splice(0, VENUES.length, ...ordBozza.map((id) => perId.get(id))); }); disegnaNav(); $("dlg-ordina").close(); }
+    catch (x) { $("or-err").textContent = msgErrore(x); }
+    finally { b.disabled = false; }
+  });
+
   $("b-listino").addEventListener("click", () => {
     const delLocale = LISTINI.find((x) => x.locale === corrente);
     mostraListino(delLocale ? delLocale.id : listinoScelto || LISTINI[0].id);

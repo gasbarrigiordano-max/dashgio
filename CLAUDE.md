@@ -62,6 +62,8 @@ backstage, regia, Foglio Google). Nella sezione ci sono i link alle sue pagine. 
 Listini dei locali: pulsante "Listino" in Locali → finestra con i listini (immagini in `locali/listini/`, elenco `LISTINI` in
 locali/index.html: Room 26 distillati e champagne, Nice). Si apre su quello del
 locale in vista; toccando l'immagine si ingrandisce. Per aggiungerne uno: immagine webp in `locali/listini/` e una riga in `LISTINI`.
+Ordine dei locali: pulsante "Ordina" nella Panoramica di Locali (frecce su/giù, `dlg-ordina`): l'ordine è quello di `locali`
+nella voce salvata e vale nella barra e nelle schede (`applica` riordina `VENUES`; i locali nuovi vanno in fondo).
 Le percentuali si cambiano: per locale (bottone della percentuale sulle schede della Panoramica, o matita del locale;
 vale per i tavoli nuovi) e tavolo per tavolo (campo Percentuale nel modulo del tavolo).
 
