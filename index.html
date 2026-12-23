@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Dashboard">
-<link rel="icon" type="image/png" href="dashboard-favicon.png">
-<link rel="apple-touch-icon" href="dashboard-180.png">
+<link rel="icon" type="image/png" href="dashboard-favicon.png?v=2">
+<link rel="apple-touch-icon" href="dashboard-180.png?v=2">
 <title>Dashboard di Giordano</title>
 <script src="comune/fisso.js?v=20261107b"></script>
 <script src="comune/moto.js"></script>
@@ -1639,7 +1639,7 @@ function precarica(lista){
 /* Versione del sito (versione.json, da cambiare a ogni pubblicazione): sull'iPhone la Dashboard aperta dalla schermata Home
    e le app dentro le cornici restavano quelle vecchie in memoria. Le app si aprono con ?v=versione (pagine sempre nuove) e,
    se sul sito c'è una versione diversa da questa, la Dashboard si ricarica da sola. */
-const VERSIONE = '2026-12-23b';
+const VERSIONE = '2026-12-23c';
 const conVersione = u => { const [base, h] = String(u).split('#'); return base + (base.includes('?') ? '&' : '?') + 'v=' + VERSIONE + (h !== undefined ? '#' + h : ''); };
 async function controllaVersione(){
   try {
