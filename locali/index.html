@@ -114,6 +114,8 @@
   .cap-formule .cap-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
   .cap-formule .cap-h .stato{min-height:30px}
   .cap-formule .r span{white-space:normal}
+  #org-tit .cap-parti{display:block;font-size:13px;font-weight:500;color:var(--ink2);margin-top:3px;letter-spacing:0;text-transform:none}
+  .tav .g small.cap-parti-r{display:block;color:var(--tile-ink)}
   .cap-formule .r span small{display:block;font-weight:600;white-space:normal}
   .listino-dlg .filtri{margin:2px 0 8px}
   .li-nota{margin:0 0 8px;font-size:12px;color:rgba(255,255,255,.65)}
@@ -1197,6 +1199,10 @@
   /* ---- Capodanno: prenotazioni e conti ---- */
   const capFormula = (id) => CAP.formule.find((f) => f.id === id);
   const totPren = (p) => Object.entries(p.righe || {}).reduce((a, [k, q]) => a + ((capFormula(k) || {}).cent || 0) * q, 0);
+  // il totale diviso: cene e ingressi, navetta (a parte), camere
+  const parteDi = (f) => (!f ? "cene" : f.id === "navetta" ? "navetta" : f.unita === "camera" ? "camere" : "cene");
+  const partiPren = (p) => Object.entries(p.righe || {}).reduce((o, [k, q]) => { const f = capFormula(k); o[parteDi(f)] += ((f || {}).cent || 0) * q; return o; }, { cene: 0, navetta: 0, camere: 0 });
+  const partiTesto = (o, tot) => [["cene", "Cene"], ["navetta", "Navetta"], ["camere", "Camere"]].filter(([k]) => o[k] || (tot && k !== "camere")).map(([k, n]) => (tot ? "Totale " + n.toLowerCase() : n.toLowerCase()) + " " + soldi(o[k])).join(" · ");
   const incassatoPren = (p) => (p.saldata ? totPren(p) : Math.min(p.acconto || 0, totPren(p)));
   // quanto è entrato con un metodo: l'acconto col suo metodo, il resto (se saldata) col metodo del saldo
   const metodoPren = (p, m) => { const acc = Math.min(p.acconto || 0, totPren(p)); return (p.metodo === m ? acc : 0) + (p.saldata && p.metodoSaldo === m ? totPren(p) - acc : 0); };
@@ -1208,7 +1214,8 @@
     const pr = CAP.prenotazioni, tot = pr.reduce((a, p) => a + totPren(p), 0), inc = pr.reduce((a, p) => a + incassatoPren(p), 0);
     const pers = pr.reduce((a, p) => a + personePren(p), 0), nav = pr.reduce((a, p) => a + ((p.righe || {}).navetta || 0), 0);
     kpi.appendChild(tile("Prenotazioni", "+ Aggiungi", String(pr.length), pr.length ? (nav ? "navetta " + nav + " · " : "") + "tocca per aggiungerne una" : "Nessuna: tocca per aggiungerne una", true, [() => apriPrenotazione(null), "Aggiungi una prenotazione per Capodanno"]));
-    kpi.appendChild(tile("Totale prenotato", "Capodanno", soldi(tot), pr.length ? "dalle formule scelte" : "—"));
+    const parti = pr.reduce((o, p) => { const x = partiPren(p); Object.keys(o).forEach((k) => { o[k] += x[k]; }); return o; }, { cene: 0, navetta: 0, camere: 0 });
+    kpi.appendChild(tile("Totale prenotato", "Capodanno", soldi(tot), pr.length ? partiTesto(parti, false).replace(/^./, (c) => c.toUpperCase()) : "—"));
     kpi.appendChild(tile("Incassato", "Acconti e saldi", soldi(inc), (() => { if (!inc) return "Niente ancora"; return Object.keys(CAP_METODI).map((m) => [m, pr.reduce((a, p) => a + metodoPren(p, m), 0)]).filter(([m, v]) => v || m !== "bonifico").sort((a, b) => ["pos", "cash", "bonifico"].indexOf(a[0]) - ["pos", "cash", "bonifico"].indexOf(b[0])).map(([m, v]) => CAP_METODI[m] + " " + soldi(v)).join(" · "); })()));
     kpi.appendChild(tile("Da incassare", "Capodanno", soldi(tot - inc), pr.filter((p) => !p.saldata && totPren(p) > (p.acconto || 0)).length + " da saldare"));
     { const det = CAP.formule.filter((f) => postiDi(f)).map((f) => [f, pr.reduce((a, p) => a + ((p.righe || {})[f.id] || 0), 0)]).filter(([, q]) => q)
@@ -1230,6 +1237,7 @@
     bt.addEventListener("click", () => { if (se) { zcSel = se.id; disegna(); return; } apriSerata(null); setTimeout(() => { try { $("se-nome").value = "Capodanno"; $("se-data").value = CAP_DATA; } catch (e) {} }, 30); });
     ln.appendChild(bt); rb.appendChild(ln);
     $("org-tit").textContent = pr.length ? "Prenotazioni · " + pr.length : "Prenotazioni";
+    if (pr.length) $("org-tit").appendChild(el("small", "cap-parti", partiTesto(parti, true)));
     if (!pr.length) { box.appendChild(el("div", "vuoto", "Nessuna prenotazione. Premi «Aggiungi prenotazione»: nome, telefono, formule e persone, navetta, acconto.")); return; }
     const s = el("div", "serata");
     pr.slice().sort((a, b) => a.nome.localeCompare(b.nome, "it")).forEach((p) => {
@@ -1238,7 +1246,8 @@
       const tt = el("div", "t"); tt.appendChild(el("div", "", p.nome || "Senza nome"));
       tt.appendChild(el("small", "", [p.tel, Object.entries(p.righe || {}).map(([k, q]) => { const f = capFormula(k); return f ? f.nome.replace(/^Cena di gran gala /, "Gala ") + " ×" + q : ""; }).filter(Boolean).join(", "), p.nota].filter(Boolean).join(" · ")));
       r.appendChild(tt);
-      const gb = el("div", "g"); gb.appendChild(el("b", "mono", soldi(t))); gb.appendChild(el("small", "", p.saldata ? "saldo " + CAP_METODI[p.metodoSaldo] : (p.acconto ? "acconto " + soldi(p.acconto) + " " + CAP_METODI[p.metodo] + " · saldo " : "saldo ") + CAP_METODI[p.metodoSaldo])); r.appendChild(gb);
+      const gb = el("div", "g"), pp = partiPren(p); gb.appendChild(el("b", "mono", soldi(t)));
+      if (pp.navetta || pp.camere) gb.appendChild(el("small", "cap-parti-r", partiTesto(pp, false))); gb.appendChild(el("small", "", p.saldata ? "saldo " + CAP_METODI[p.metodoSaldo] : (p.acconto ? "acconto " + soldi(p.acconto) + " " + CAP_METODI[p.metodo] + " · saldo " : "saldo ") + CAP_METODI[p.metodoSaldo])); r.appendChild(gb);
       const st = el("button", "stato " + (p.saldata || resto <= 0 ? "pagata" : "dapagare"), p.saldata || resto <= 0 ? "Saldata" : "Da saldare " + soldi(resto)); st.type = "button";
       st.setAttribute("aria-label", (p.saldata ? "Saldata: segna da saldare" : "Segna saldata (" + CAP_METODI[p.metodoSaldo] + ")") + " · " + (p.nome || ""));
       st.addEventListener("click", () => salva(() => { const y = CAP.prenotazioni.find((z) => z.id === p.id); if (y) y.saldata = !y.saldata; }).catch((e) => avviso(msgErrore(e))));

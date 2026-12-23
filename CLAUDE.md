@@ -54,7 +54,7 @@ prezzi presi dalla pagina capodanno del sito (`CAP_BASE`: gala Red Carpet 149, G
 ingresso tavolo 90, tavolo 10/12 1.000, ingresso 29, camere 180/230, navetta 30; "Cambia prezzi") e prenotazioni (nome, tel,
 `righe` = {formula: quantità}, acconto + metodo (`metodoSaldo`; metodi Cash, POS, Bonifico, `CAP_METODI`), `saldata`, nota). Riquadri: prenotazioni e persone,
 totale prenotato, incassato (POS/Cash/Bonifico), da incassare, persone prenotate (tutti gli ingressi: ogni ticket a persona = 1,
-cene, dolci e ingressi compresi; tavolo 10/12 = 10, `CAP_TAVOLO_PERSONE`; camere e navetta 0; `postiDi`), con il dettaglio per formula; riepilogo per formula. Niente percentuale di guadagno: a Capodanno si ragiona sui ticket venduti. Spese e incassi della sera restano nella serata del
+cene, dolci e ingressi compresi; tavolo 10/12 = 10, `CAP_TAVOLO_PERSONE`; camere e navetta 0; `postiDi`), con il dettaglio per formula; riepilogo per formula. Niente percentuale di guadagno: a Capodanno si ragiona sui ticket venduti. Il totale è diviso in cene (e ingressi), navetta e camere (`partiPren`): nel riquadro Totale prenotato, sotto il titolo Prenotazioni ("Totale cene · Totale navetta") e sulla prenotazione che ha navetta o camere. Spese e incassi della sera restano nella serata del
 31 dicembre (pulsante per aprirla o crearla).
 Zona Calda è anche l'altro progetto: il sito zonacaldaclubuse.it (repo `sito-zonacalda`: lista, inviti, porta, staff,
 backstage, regia, Foglio Google). Nella sezione ci sono i link alle sue pagine. Le serate si creano dall'app ("+ Serata");
