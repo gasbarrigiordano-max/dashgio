@@ -2453,7 +2453,7 @@ function openVacSpesa(vid, id){
     <div class="f"><label>Pagato con</label><select id="vs-k">${pagOptions(id ? pagValue(t) : (ui.lastPag||''))}</select></div>
     <label class="chk" style="justify-content:flex-start;margin:-2px 0 10px"><input type="checkbox" id="vs-g" ${t.quota!=null?'checked':''} onchange="$('vs-g-f').style.display=this.checked?'block':'none';vacGruppoPrev()"> Acquisto di gruppo</label>
     <div id="vs-g-f" style="display:${t.quota!=null?'block':'none'}">
-      <div class="f"><label>La mia quota (€)</label><input id="vs-q" inputmode="decimal" value="${t.quota!=null?String(t.quota).replace('.',','):''}" placeholder="0,00 €" oninput="vacGruppoPrev()"></div>
+      ${gruppoCampi('vs', t, 'vacGruppoPrev')}
       <p class="note" id="vs-g-p" style="margin:-4px 0 12px"></p>
       ${id && t.quota!=null ? `${rimborsi(t).map(x=>`<div class="tx" onclick="openRimb('${t.id}','${x.id}')"><div class="mid"><b>Rimborso ricevuto</b><small>${esc([fmtD(x.d), pagLabel(x), x.note].filter(Boolean).join(' · '))}</small></div><b class="mono mut">+${eur(x.amt)}</b></div>`).join('')}
         ${daRicevere(t)>0?`<button class="btn sm ghost" style="margin:0 0 12px" onclick="openRimb('${t.id}')">+ Rimborso ricevuto</button>`:''}` : ''}
@@ -2461,9 +2461,25 @@ function openVacSpesa(vid, id){
     <button class="btn" onclick="saveVacSpesa('${vid}','${id||''}')">Salva</button>
     ${id?`<button class="btn danger" style="margin-top:8px" onclick="delTx('${id}')">Elimina</button>`:''}
     <button class="btn ghost" style="margin-top:8px" onclick="closeSheet()">Annulla</button>`);
-  $('vs-a').addEventListener('input', vacGruppoPrev); vacGruppoPrev();
+  $('vs-a').addEventListener('input', ()=>{ gruppoDividi('vs', true); vacGruppoPrev(); }); vacGruppoPrev();
   if(!id) setTimeout(()=>$('vs-a').focus(),120);
 }
+// acquisto di gruppo: "Divisa in N persone" calcola da sola la mia quota (importo ÷ N), che resta modificabile
+function gruppoCampi(pf, t, prev){
+  const pers = t.pers && t.quota!=null ? t.pers : '';
+  return `<div class="grid2">
+      <div class="f"><label>Divisa in (persone)</label><input id="${pf}-np" type="number" inputmode="numeric" min="2" step="1" value="${pers}" placeholder="es. 3" oninput="gruppoDividi('${pf}');${prev}()"></div>
+      <div class="f"><label>La mia quota (€)</label><input id="${pf}-q" inputmode="decimal" value="${t.quota!=null?String(t.quota).replace('.',','):''}" placeholder="0,00 €" oninput="this.dataset.mano='1';${prev}()"></div>
+    </div>`;
+}
+// N persone → quota = importo ÷ N (anche quando cambia l'importo, finché la quota non è scritta a mano)
+function gruppoDividi(pf, daImporto){
+  const np = $(pf+'-np'), q = $(pf+'-q'), a = $(pf==='t' ? 't-a' : 'vs-a'); if(!np || !q || !a) return;
+  const n = parseInt(np.value)||0, amt = num(a.value);
+  if(daImporto && q.dataset.mano) return;
+  if(n>=2 && amt){ q.value = String(round2(amt/n)).replace('.',','); delete q.dataset.mano; }
+}
+const gruppoPers = pf => { const n = parseInt(($(pf+'-np')||{}).value)||0; return n>=2 ? n : null; };
 function vacGruppoPrev(){
   const el = $('vs-g-p'); if(!el) return;
   const amt = num($('vs-a').value), q = num($('vs-q').value);
@@ -2480,9 +2496,10 @@ function saveVacSpesa(vid, id){
     if($('vs-q').value.trim()==='') return toast('Inserisci la tua quota');
     o.quota = round2(num($('vs-q').value));
     if(o.quota<0 || o.quota>=amt) return toast('La tua quota deve essere minore dell\'importo pagato');
+    if(gruppoPers('vs')) o.pers = gruppoPers('vs');
   } else if(id && rimborsi({id}).length) return toast('Ci sono rimborsi ricevuti: eliminali prima di togliere "Acquisto di gruppo"');
   const old = id && S.tx.find(x=>x.id===id);
-  if(old){ applyPag(old,-1); Object.assign(old,o); if(!gruppo) delete old.quota; applyPag(old); } else { const t = {id:uid(), ...o}; S.tx.push(t); applyPag(t); }
+  if(old){ applyPag(old,-1); Object.assign(old,o); if(!gruppo) delete old.quota; if(!o.pers) delete old.pers; applyPag(old); } else { const t = {id:uid(), ...o}; S.tx.push(t); applyPag(t); }
   ui.lastPag = $('vs-k').value; ui.vacAperta = vid; vacSync(vid);
   save(); closeSheet(); render(); toast('Spesa salvata');
 }
@@ -2863,7 +2880,7 @@ function openTx(id, carta, pre){
     <input type="hidden" id="t-t" value="${t.t}">
     <div class="f"><input id="t-a" class="amt" inputmode="decimal" placeholder="0,00 €" value="${t.amt}"></div>
     <div class="grid2">
-      <div class="f"><label>Data</label><input type="date" id="t-d" value="${t.d}" oninput="if(!$('t-r-d').dataset.t) $('t-r-d').value=addMonths(this.value||today(),1); txRatePrev()"></div>
+      <div class="f"><label>Data</label><input type="date" id="t-d" value="${t.d}" oninput="if(!$('t-r-d').dataset.t) $('t-r-d').value=this.value||today(); txRatePrev()"></div>
       <div class="f"><label>Categoria</label><select id="t-c" onchange="catChange()"></select></div>
     </div>
     <div class="f" id="t-newc-w" style="display:none"><label>Nuova categoria</label><input id="t-newc" placeholder="es. Salute"></div>
@@ -2882,7 +2899,7 @@ function openTx(id, carta, pre){
         <div class="grid2">
           <div class="f"><label>Servizio</label><select id="t-r-s" data-prev="${esc(rp?rp.tipo:servizi()[0]||'PayPal')}" onchange="nuovoServizio(this)" ${lock?'disabled':''}>${[...new Set([...servizi(), rp&&rp.tipo].filter(Boolean))].map(x=>`<option ${rp&&x===rp.tipo?'selected':''}>${esc(x)}</option>`).join('')}<option value="__new">+ Nuovo servizio…</option></select></div>
           <div class="f"><label>Numero rate</label><input id="t-r-n" inputmode="numeric" list="t-r-nl" value="${rp?rp.n:3}" oninput="txRatePrev()" ${lock?'disabled':''}><datalist id="t-r-nl"><option>3<option>4<option>6<option>10<option>12<option>24</datalist></div>
-          <div class="f"><label>Prima rata il</label><input type="date" id="t-r-d" value="${rp?dueDate(rp,0):addMonths(t.d,1)}" ${rp?'data-t="1"':''} oninput="this.dataset.t=1;txRatePrev()" ${lock?'disabled':''}></div>
+          <div class="f"><label>Prima rata il</label><input type="date" id="t-r-d" value="${rp?dueDate(rp,0):t.d}" ${rp?'data-t="1"':''} oninput="this.dataset.t=1;txRatePrev()" ${lock?'disabled':''}></div>
           <div class="f"><label>Totale da rimborsare (€)</label><input id="t-r-t" inputmode="decimal" value="${rp && rp.tot!==rp.imp ? dec(rp.tot) : ''}" placeholder="= importo" oninput="txRatePrev()" ${lock?'disabled':''}></div>
         </div>
         <p class="note" id="t-r-p" style="margin:-4px 0 12px"></p>
@@ -2901,7 +2918,7 @@ function openTx(id, carta, pre){
     <div id="t-g-w" style="display:${t.t==='u'&&!t.ripr?'block':'none'}">
       <label class="chk" style="justify-content:flex-start;margin:-2px 0 10px"><input type="checkbox" id="t-g" ${t.quota!=null&&!t.ripr?'checked':''} onchange="$('t-g-f').style.display=this.checked?'block':'none';txGruppoPrev()"> Acquisto di gruppo</label>
       <div id="t-g-f" style="display:${t.quota!=null?'block':'none'}">
-        <div class="f"><label>La mia quota (€)</label><input id="t-q" inputmode="decimal" value="${t.quota!=null?dec(t.quota):''}" placeholder="0,00 €" oninput="txGruppoPrev()"></div>
+        ${gruppoCampi('t', t.ripr ? {} : t, 'txGruppoPrev')}
         <p class="note" id="t-g-p" style="margin:-4px 0 12px"></p>
         ${id && t.quota!=null ? `${rimborsi(t).map(x=>`<div class="tx" onclick="openRimb('${t.id}','${x.id}')"><div class="mid"><b>Rimborso ricevuto</b><small>${esc([fmtD(x.d), pagLabel(x), x.note].filter(Boolean).join(' · '))}</small></div><b class="mono mut">+${eur(x.amt)}</b></div>`).join('')}
           <button class="btn sm ghost" style="margin:0 0 12px" onclick="openRimb('${t.id}')">+ Rimborso ricevuto</button>` : ''}
@@ -2911,7 +2928,7 @@ function openTx(id, carta, pre){
     ${id?`<button class="btn danger" style="margin-top:8px" onclick="delTx('${id}')">Elimina</button>`:''}
     <button class="btn ghost" style="margin-top:8px" onclick="closeSheet()">Annulla</button>`);
   fillCats(t.cat);
-  $('t-a').addEventListener('input', txGruppoPrev); txGruppoPrev();
+  $('t-a').addEventListener('input', ()=>{ gruppoDividi('t', true); txGruppoPrev(); }); txGruppoPrev();
   $('t-a').addEventListener('input', txRatePrev);
   txRatePrev();
   $('t-k').addEventListener('change', txEstratto); $('t-d').addEventListener('input', txEstratto); txEstratto();
@@ -3012,6 +3029,7 @@ function saveTx(id){
     if($('t-q').value.trim()==='') return toast('Inserisci la tua quota');
     o.quota = round2(num($('t-q').value));
     if(o.quota<0 || o.quota>=o.amt) return toast('La tua quota deve essere minore dell\'importo pagato');
+    if(gruppoPers('t')) o.pers = gruppoPers('t');
   } else if(id && rimborsi({id}).length) return toast('Ci sono soldi già ripresi: eliminali prima di togliere la spunta');
   const old = id && S.tx.find(x=>x.id===id);
   if(!(old && (old.rid || old.pf))) Object.assign(o, o.t==='u' ? pagParse($('t-k').value) : {carta:'', pag:'', conto:''});
@@ -3042,7 +3060,7 @@ function saveTx(id){
   if(old && old.pf){ const f=carte().flatMap(c=>c.flex||[]).find(f=>f.id===old.pf); if(f && o.amt!==old.amt){ if(f.done) return toast('Rateizzazione già in corso: l\'importo non si può cambiare'); f.imp=o.amt; } }
   // carta di debito / conto / contanti: l'importo esce subito dal conto (prima tolgo l'effetto della versione vecchia)
   if(old) applyPag(old, -1);
-  if(old){ Object.assign(old,o); if(!gruppo) delete old.quota; if(!ripr) delete old.ripr; if(!o.det) delete old.det; } else S.tx.push({id:uid(),...o});
+  if(old){ Object.assign(old,o); if(!gruppo) delete old.quota; if(!ripr) delete old.ripr; if(!o.det) delete old.det; if(!o.pers) delete old.pers; } else S.tx.push({id:uid(),...o});
   const tx = old || S.tx[S.tx.length-1];
   applyPag(tx);
   if(o.t==='u' && !(old && (old.rid || old.pf))) ui.lastPag = $('t-k').value;
@@ -3197,7 +3215,7 @@ function bordoImporta(){
       if(v.rate && v.d >= o.pagDal){
         const pr = pagDi(v), rid = uid();
         S.rate.push({id:rid, tipo:v.rate.tipo, prod:[v.sub, v.det].join(' · '), acq:v.d, n:v.rate.n, rata:v.rate.rata, tot:round2(v.rate.rata*v.rate.n), imp:v.amt,
-          first:addMonths(v.d,1), pre:0, done:0, fi:0, conto:pr.conto, carta:pr.carta, tx:v.id});
+          first:v.d, pre:0, done:0, fi:0, conto:pr.conto, carta:pr.carta, tx:v.id});
         Object.assign(n, {carta:'', pag:'', conto:'', rata:rid}); addServizio(v.rate.tipo); piani++;
       }
       S.tx.push(n); applyPag(n); o.fatti.push(v.id); nuovi++;
@@ -3208,7 +3226,7 @@ function bordoImporta(){
       if(v.rate && !t.rata && mio(t) && v.d >= o.pagDal && v.amt===t.amt){
         const pr = pagDi(v), rid = uid(); applyPag(t,-1);
         S.rate.push({id:rid, tipo:v.rate.tipo, prod:[v.sub, v.det].join(' · '), acq:v.d, n:v.rate.n, rata:v.rate.rata, tot:round2(v.rate.rata*v.rate.n), imp:v.amt,
-          first:addMonths(v.d,1), pre:0, done:0, fi:0, conto:pr.conto, carta:pr.carta, tx:v.id});
+          first:v.d, pre:0, done:0, fi:0, conto:pr.conto, carta:pr.carta, tx:v.id});
         Object.assign(t, {carta:'', pag:'', conto:'', rata:rid}); addServizio(v.rate.tipo); piani++; cambi++;
       }
       const pg = pagDi(v);
