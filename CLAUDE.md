@@ -67,6 +67,9 @@ nella voce salvata e vale nella barra e nelle schede (`applica` riordina `VENUES
 Le percentuali si cambiano: per locale (bottone della percentuale sulle schede della Panoramica, o matita del locale;
 vale per i tavoli nuovi) e tavolo per tavolo (campo Percentuale nel modulo del tavolo).
 
+Bilancio › nuova spesa: "Pagato a rate" propone la prima rata il giorno dell'acquisto (segue la data finché non la cambi; la rata di
+quel giorno esce subito). "Acquisto di gruppo" ha "Divisa in (persone)" accanto a "La mia quota": importo ÷ persone, anche nelle
+spese delle vacanze (`gruppoCampi`, `gruppoDividi`; `t.pers`); la quota resta modificabile a mano.
 Bilancio › Tasse (su telefono in Altro, su schermo largo voce "Tasse"): versamenti F24, saldo e acconti come uscite
 (`cat:"Tasse e imposte"`, `sub` = imposta, `det` = versamento, `imp` = anno d'imposta, proposto: acconto = anno del
 pagamento, saldo = anno prima). Riepilogo per anno: versato, di cui acconti, per imposta, per anno d'imposta. Contano anche
@@ -103,7 +106,7 @@ l'import della scheda pesi lo lascia in stand-by.
 Mezzi: "Pagamento a rate" (numero rate + servizio) anche nei moduli con "Pagato con" che creano una spesa (cambio pezzi/gomme,
 tagliando, manutenzione, bollo, assicurazione, revisione, carrello, dotazioni; non i rifornimenti; le Spese l'avevano già):
 `pagRateCampi`, `pagGet`/`pagSet` → `installments`, `installmentCount`, `installmentService` sulla scheda e sulla spesa. Bilancio
-ne fa un piano rate (importo ÷ rate, prima rata un mese dopo), anche per una spesa già importata e messa a rate dopo.
+ne fa un piano rate (importo ÷ rate, prima rata il giorno dell'acquisto), anche per una spesa già importata e messa a rate dopo.
 Spese dei mezzi segnate nel Bilancio → copia in Mezzi (`mezziSync`): importo vero anche se a rate (`mzImporto`, non `spesa(t)`),
 "Pagato con" e rate (`pagMezzi`: pagId, paymentMethod, installments/Count/Amount/Service dal piano `t.rata`). Le gomme
 (`isGomme`: "gomm"/"pneumatic" nel dettaglio o nella nota) vanno in Manutenzione ordinaria e nello storico del pezzo Gomme
