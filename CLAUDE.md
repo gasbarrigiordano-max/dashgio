@@ -19,6 +19,10 @@ La Dashboard la controlla: se sul sito ce n'è una diversa si ricarica da sola, 
 
 ## App
 
+Icona (Dashboard, Palestra, Lavoro, Locali): "Riquadri delle app" (G arancione, grafico, anello, andamento su fondo scuro):
+`dashboard-512.png`, `dashboard-180.png` (iPhone/Mac, apple-touch-icon), `dashboard-favicon.png` (64); nei link `?v=2` perché
+l'iPhone non tenga quella vecchia. Il Bilancio ha le sue (`bilancio/icona-*.png`).
+
 Vedi README.md. `locali/` è la dashboard da PR (prima nel repo dashboard-locali, ora integrata qui):
 tavoli per serata e percentuale calcolata da sola, dati in `bilancio/{uid}/locali/locali`.
 Percentuali: Room 26 15%, In Space 20% (HYN sul sito Elite), Grotta Aurelia 15%, Sunbay 15%, Nice 15% (da confermare; logo
