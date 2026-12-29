@@ -1594,7 +1594,7 @@ function segnaPulito(){ document.body.classList.toggle('pulito', PULITO()); }
 segnaPulito();
 async function cancellaDati(){
   if(PULITO()) return;
-  if(!confirm('Cancellare PER SEMPRE?\n\n• Locali (tutta la sezione)\n• le entrate che non vengono da Lavoro e non sono di Costamed, Medov, Costa Crociere o CFFT\n• Investimenti e Trading, con le loro sezioni\n• tutti i backup fatti finora\n\nNon si può annullare.')) return;
+  if(!confirm('Cancellare PER SEMPRE?\n\n• Locali (tutta la sezione)\n• le entrate che non vengono da Lavoro e non sono di Costamed, Medov, Costa Crociere o CFFT\n• tutti i movimenti delle categorie Trading, Serate, Locali, Zona Calda e Investimenti\n• Investimenti e Trading, con le loro sezioni\n• tutti i backup fatti finora\n\nNon si può annullare.')) return;
   if(String(prompt('Per confermare scrivi CANCELLA') || '').trim().toUpperCase() !== 'CANCELLA') return toast('Non cancellato');
   // il Bilancio qui dietro deve essere aperto: la sua parte la fa lui
   for(let i = 0; i < 40 && !bilancioPronto(); i++) await new Promise(r => setTimeout(r, 250));
@@ -1639,7 +1639,7 @@ function precarica(lista){
 /* Versione del sito (versione.json, da cambiare a ogni pubblicazione): sull'iPhone la Dashboard aperta dalla schermata Home
    e le app dentro le cornici restavano quelle vecchie in memoria. Le app si aprono con ?v=versione (pagine sempre nuove) e,
    se sul sito c'è una versione diversa da questa, la Dashboard si ricarica da sola. */
-const VERSIONE = '2026-12-23c';
+const VERSIONE = '2026-12-29a';
 const conVersione = u => { const [base, h] = String(u).split('#'); return base + (base.includes('?') ? '&' : '?') + 'v=' + VERSIONE + (h !== undefined ? '#' + h : ''); };
 async function controllaVersione(){
   try {
