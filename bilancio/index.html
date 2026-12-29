@@ -819,14 +819,16 @@ function buildSeed(){ return { tx:[], conti:[], rate:[], inv:[], trading:[] }; }
    Si tolgono per sempre: le entrate che non vengono da Lavoro e non sono di Costamed, Medov, Costa Crociere o CFFT; gli
    investimenti (sezione, conti del gruppo Investimenti, anche dalle foto mensili del patrimonio) e il trading. Dopo, le sezioni
    Investimenti e Trading non si vedono più (S.opz.pulito, su tutti i dispositivi). I saldi dei conti non cambiano.
-   Anche tutti i movimenti (uscite ed entrate) delle categorie Trading, Serate, Locali, Zona Calda e Investimenti (CAT_VIA):
-   chi aveva già premuto Cancella li perde una volta all'apertura (S.opz.pulito2). */
+   Anche tutti i movimenti (uscite ed entrate) delle categorie Trading, Locali, Zona Calda e Investimenti (CAT_VIA) e di
+   Lavoro › Serate (non Pasti fuori › Serate): chi aveva già premuto Cancella li perde una volta all'apertura (S.opz.pulito3). */
 const PULITO = () => { try { if(S && S.opz && S.opz.pulito) return true; return !!localStorage.getItem('dg:pulizia'); } catch(e){ return false; } };
 const AGENZIE_OK = /medov|\bcfft\b|fruit\s*&?\s*forest|costa\s*med|costamed|\bcosta\b/i;
 const entrataDaTenere = t => t.t!=='e' || !!t.lav || AGENZIE_OK.test([t.cat, t.sub, t.det, t.note].join(' '));
-// categorie che spariscono del tutto, uscite e entrate (Trading, Serate, Locali, Zona Calda, Investimenti); non le spese delle vacanze
-const CAT_VIA = /trading|serat|locali|zona\s*calda|investiment/i;
-const daTenere = t => entrataDaTenere(t) && !(t.cat && t.cat!==CAT_VAC && CAT_VIA.test(t.cat));
+// categorie che spariscono del tutto, uscite e entrate (Trading, Locali, Zona Calda, Investimenti) e Lavoro › Serate;
+// non le spese delle vacanze, non le altre "Serate" (es. Pasti fuori › Serate) né le giornate che arrivano da Lavoro
+const CAT_VIA = /trading|locali|zona\s*calda|investiment/i;
+const lavoroSerate = t => /^lavoro$/i.test(String(t.cat||'').trim()) && /serat/i.test(t.sub||'') && !t.lav;
+const daTenere = t => entrataDaTenere(t) && !(t.cat && t.cat!==CAT_VAC && CAT_VIA.test(t.cat)) && !lavoroSerate(t);
 // via i movimenti delle categorie tolte e quello che dipende da loro (rimborsi di un acquisto di gruppo tolto)
 function pulisciMovimenti(){
   const prima = S.tx.length;
@@ -850,7 +852,7 @@ window.pulisciDati = async function(){
     if(Array.isArray(f.conti)) f.conti = f.conti.filter(c=>c.g!=='Investimenti');
   });
   if(!S.opz) S.opz = {};
-  S.opz.pulito = true; S.opz.pulito2 = true;
+  S.opz.pulito = true; S.opz.pulito3 = true;
   if(CLOUD){ cloud.svuota = true; save(); clearTimeout(cloud.timer); cloud.timer = null; await cloud.flush(); if(cloud.dirty().length) throw new Error('salvataggio del Bilancio non riuscito'); }
   else save();
   segnaPulito();
@@ -1256,7 +1258,7 @@ function afterLoad(){
   if(!S.opz.invGruppi){ invGruppi(); S.opz.invGruppi = true; save(); }
   if(!S.opz.mezziPerMezzo){ migraMezzi(); S.opz.mezziPerMezzo = true; save(); }
   if(!S.opz.vacMesi){ vacMigra(); S.opz.vacMesi = true; save(); }
-  if(S.opz.pulito && !S.opz.pulito2){ pulisciMovimenti(); S.opz.pulito2 = true; if(CLOUD) cloud.svuota = true; save(); }
+  if(S.opz.pulito && !S.opz.pulito3){ pulisciMovimenti(); S.opz.pulito3 = true; if(CLOUD) cloud.svuota = true; save(); }
   payDueRate(); payAbbo(); bordoImporta(); fissaCicliVecchi(); settleCards(); autoStorico();
   aggiornaCripto(true);
 }
