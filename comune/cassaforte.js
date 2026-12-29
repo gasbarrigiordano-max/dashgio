@@ -367,6 +367,24 @@
       await this.cancellaBackupDispositivo();
       return via.length;
     },
+    /* ---- Copia di riserva per "Cancella" (dashboard/bk_cache) ----
+       Prima della pulizia: una foto di tutto (come un backup) cifrata con una password di recupero che non si salva da
+       nessuna parte (PBKDF2 + AES-GCM), poi ancora con la chiave della cassaforte. Il nome bk_… la tiene fuori da backup,
+       ripristini, elenco e cancellaBackup (che tolgono solo bk_AAAAMMGG). Si apre solo con #recupero e quella password. */
+    RISERVA: 'bk_cache',
+    async salvaRiserva(pw) {
+      const f = await this.foto(); if (this._vuota(f)) throw new Error('niente da mettere da parte');
+      const salt = crypto.getRandomValues(new Uint8Array(16)), n = 600000, k = await deriveKey(pw, salt, n);
+      const zip = await gzip(ENC.encode(JSON.stringify(f)), true), o = await encryptBytes(k, zip, 'riserva');
+      const b = this.db.batch(); await this.nelBatch(b, 'dashboard', this.RISERVA, JSON.stringify({ v: 1, s: b64(salt), n, ...o })); await b.commit();
+      return f;
+    },
+    async apriRiserva(pw) {
+      const t = await this.leggi('dashboard', this.RISERVA, true); if (!t) throw new Error('nessuna copia');
+      const o = JSON.parse(t), k = await deriveKey(pw, unb64(o.s), o.n);
+      let zip; try { zip = await decryptBytes(k, o, 'riserva'); } catch (e) { throw new Error('password sbagliata'); }
+      return JSON.parse(DEC.decode(await gzip(zip, false)));
+    },
     // i backup di questo dispositivo fatti prima di "prima" (ISO; senza: tutti)
     async cancellaBackupDispositivo(prima) {
       try { for (const k of await bkdb.chiavi()) { const x = await bkdb.get(k); if (!prima || !x || !x.il || x.il < prima) await bkdb.put(k, null); } } catch (e) { console.warn('backup sul dispositivo', e); }
