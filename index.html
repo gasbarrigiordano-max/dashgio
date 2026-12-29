@@ -1421,6 +1421,42 @@ async function ripristinaBackup(id){
 }
 async function esciTutto(){ if(!confirm('Uscire dall\'account su questo dispositivo?')) return; await Cassaforte.esci(); location.reload(); }
 
+/* ---- Recupero dopo "Cancella": Dashboard con #recupero e la password di recupero ----
+   Rimette la copia di riserva (Cassaforte.apriRiserva) come un backup, segna dashboard/pulizia come ripreso e toglie
+   dg:pulizia: tornano Locali, Investimenti, Trading e il pulsante Cancella. Nessun pulsante lo mostra. */
+function chiediPassword(titolo, sotto, due){
+  return new Promise(fine => {
+    const w = Cassaforte.finestra(titolo, sotto);
+    w.corpo.innerHTML = `<form><label>Password<input id="rp-1" type="password" autocomplete="new-password" required></label>${due ? '<label>Ripetila<input id="rp-2" type="password" autocomplete="new-password" required></label>' : ''}<button class="cf-btn" type="submit">${due ? 'Continua' : 'Recupera'}</button></form><button class="cf-link" type="button" id="rp-no">Annulla</button>`;
+    const q = id => w.box.querySelector(id);
+    q('#rp-no').onclick = () => { w.chiudi(); fine(null); };
+    q('form').onsubmit = e => { e.preventDefault(); const a = q('#rp-1').value;
+      if(due && a.length < 8) return w.err('Almeno 8 caratteri');
+      if(due && a !== q('#rp-2').value) return w.err('Le due password non sono uguali');
+      w.chiudi(); fine(a); };
+    setTimeout(() => q('#rp-1').focus(), 50);
+  });
+}
+async function recupero(){
+  if(location.hash !== '#recupero') return;
+  history.replaceState(null, '', location.pathname + location.search);
+  const pw = await chiediPassword('Recupero', 'La password scelta quando hai premuto Cancella.');
+  if(!pw) return;
+  toast('Apro la copia…');
+  let f; try { f = await Cassaforte.apriRiserva(pw); } catch(e){ return toast(e.message === 'password sbagliata' ? 'Password sbagliata' : e.message === 'nessuna copia' ? 'Non c\'è nessuna copia da recuperare' : 'Non riesco ad aprire la copia (' + (e.code || e.message) + ')'); }
+  const c = Cassaforte.conteggi(f);
+  if(!confirm(`Rimettere tutto com'era il ${new Date(f.il).toLocaleString('it-IT')}?\n\nContiene: ${c.movimenti} movimenti, ${c.conti} conti, ${c.rate} rate, ${c.speseMezzi} spese dei mezzi, ${c.giornate} giornate di lavoro, ${c.allenamenti} allenamenti, ${c.tavoli || 0} tavoli dei locali.\n\nQuello che hai segnato dopo la cancellazione si perde.`)) return;
+  toast('Recupero…');
+  try {
+    await Cassaforte.ripristina(f);
+    // le regole Firestore non lasciano cancellare la voce: si segna "ripreso" (vale se più recente della pulizia)
+    await Cassaforte.scrivi('dashboard', 'pulizia', JSON.stringify({v:1, ripreso: new Date().toISOString()}));
+    localStorage.removeItem('dg:pulizia'); localStorage.removeItem('dg:puliziaBk');
+  } catch(e){ return toast('Recupero non riuscito: ' + (e.code || e.message)); }
+  toast('Recuperato: ricarico'); setTimeout(() => location.reload(), 1500);
+}
+addEventListener('hashchange', () => { if(location.hash === '#recupero') recupero(); });
+
 /* ---- Altre app nella cassaforte: Palestra ---- */
 let PAL = null, LAV = null;
 // le giornate della sezione Lavoro, per il riquadro "Lavoro" (prossima giornata con nave e molo)
@@ -1594,11 +1630,20 @@ function segnaPulito(){ document.body.classList.toggle('pulito', PULITO()); }
 segnaPulito();
 async function cancellaDati(){
   if(PULITO()) return;
-  if(!confirm('Cancellare PER SEMPRE?\n\n• Locali (tutta la sezione)\n• le entrate che non vengono da Lavoro e non sono di Costamed, Medov, Costa Crociere o CFFT\n• tutti i movimenti delle categorie Trading, Locali, Zona Calda e Investimenti e di Lavoro › Serate\n• Investimenti e Trading, con le loro sezioni\n• tutti i backup fatti finora\n\nNon si può annullare.')) return;
+  if(!confirm('Cancellare PER SEMPRE?\n\n• Locali (tutta la sezione)\n• le entrate che non vengono da Lavoro e non sono di Costamed, Medov, Costa Crociere o CFFT\n• tutti i movimenti delle categorie Trading, Locali, Zona Calda e Investimenti e di Lavoro › Serate\n• Investimenti e Trading, con le loro sezioni\n• tutti i backup fatti finora\n\nPrima metto da parte una copia di tutto, cifrata con una password di recupero che scegli tu.\n\nNon si può annullare.')) return;
   if(String(prompt('Per confermare scrivi CANCELLA') || '').trim().toUpperCase() !== 'CANCELLA') return toast('Non cancellato');
+  const pw = await chiediPassword('Password di recupero', 'Prima di cancellare metto da parte una copia di tutto, cifrata con questa password. Non si salva da nessuna parte: se la dimentichi i dati non tornano più. Per riaverli: Dashboard con #recupero alla fine dell\'indirizzo.', true);
+  if(!pw) return toast('Non cancellato');
   // il Bilancio qui dietro deve essere aperto: la sua parte la fa lui
   for(let i = 0; i < 40 && !bilancioPronto(); i++) await new Promise(r => setTimeout(r, 250));
   const w = W(); if(!bilancioPronto() || !w || !w.pulisciDati) return toast('Il Bilancio non è ancora pronto: riprova tra poco');
+  toast('Metto da parte la copia…');
+  try {
+    const f = await Cassaforte.salvaRiserva(pw);
+    // prima di cancellare: la copia si deve riaprire con la password e contenere i dati
+    const g = await Cassaforte.apriRiserva(pw);
+    if(JSON.stringify(Cassaforte.conteggi(g)) !== JSON.stringify(Cassaforte.conteggi(f))) throw new Error('copia di riserva diversa');
+  } catch(e){ return toast('Copia non riuscita (' + (e.code || e.message) + '): non ho cancellato niente'); }
   toast('Cancello…');
   try {
     await w.pulisciDati();
@@ -1617,7 +1662,9 @@ async function cancellaDati(){
 async function leggiPulizia(){
   try {
     const t = await Cassaforte.sbircia('dashboard', 'pulizia'); if(!t) return;
-    const il = (JSON.parse(t) || {}).il || '';
+    const o = JSON.parse(t) || {}, il = o.il || '';
+    // dopo un recupero (ripreso più recente della pulizia) anche questo dispositivo torna a mostrare tutto
+    if(!il || (o.ripreso && o.ripreso > il)){ if(PULITO()){ localStorage.removeItem('dg:pulizia'); segnaPulito(); } return; }
     localStorage.setItem('dg:pulizia', '1'); segnaPulito();
     if(localStorage.getItem('dg:puliziaBk') !== il){ await Cassaforte.cancellaBackupDispositivo(il); localStorage.setItem('dg:puliziaBk', il); }
     if(vista === 'locali') dashVai('');
@@ -1639,7 +1686,7 @@ function precarica(lista){
 /* Versione del sito (versione.json, da cambiare a ogni pubblicazione): sull'iPhone la Dashboard aperta dalla schermata Home
    e le app dentro le cornici restavano quelle vecchie in memoria. Le app si aprono con ?v=versione (pagine sempre nuove) e,
    se sul sito c'è una versione diversa da questa, la Dashboard si ricarica da sola. */
-const VERSIONE = '2026-12-29b';
+const VERSIONE = '2026-12-29c';
 const conVersione = u => { const [base, h] = String(u).split('#'); return base + (base.includes('?') ? '&' : '?') + 'v=' + VERSIONE + (h !== undefined ? '#' + h : ''); };
 async function controllaVersione(){
   try {
@@ -1845,6 +1892,7 @@ document.addEventListener('click', e => {
   leggiPalestra(); setInterval(leggiPalestra, 60000);
   leggiLavoro(); setInterval(leggiLavoro, 60000);
   leggiPulizia();
+  recupero();
   disegnaGoogle();
   if(GCAL_CLIENT_ID){ if(GC.conti.length) caricaGis().catch(() => {}); gcalAuto(); }
 })();

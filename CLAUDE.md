@@ -94,6 +94,12 @@ Calda e Investimenti (`CAT_VIA`) e di Lavoro › Serate (`lavoroSerate`; non Pas
 chi aveva già premuto Cancella li perde una volta all'apertura, `S.opz.pulito3`), Investimenti (sezione `inv`, conti del gruppo Investimenti, anche dalle foto mensili)
 e Trading, con le sezioni; cancella tutti i backup (cloud e dispositivo) e ne fa uno nuovo. Segno: `dashboard/pulizia` (cloud),
 `S.opz.pulito` (Bilancio) e `localStorage dg:pulizia`: con il segno Locali, Investimenti, Trading e il pulsante non si vedono più.
+Prima di cancellare chiede una password di recupero (2 volte, almeno 8 caratteri; non si salva da nessuna parte) e mette da parte
+una foto di tutto (`Cassaforte.salvaRiserva`: come un backup, cifrata con PBKDF2 600.000 + AES-GCM da quella password e poi con
+la chiave della cassaforte, in `dashboard/bk_cache`, fuori da backup, elenco, ripristini e cancellaBackup); la riapre per
+controllarla e solo allora cancella. Recupero: Dashboard con `#recupero` nell'indirizzo (nessun pulsante) → password →
+`apriRiserva` + `ripristina`, poi `dashboard/pulizia` = `{ripreso}` (le regole non lasciano cancellare la voce: vale pulito solo
+se `il` è più recente di `ripreso`) e via `dg:pulizia`: tornano tutto e il pulsante Cancella. Password dimenticata = dati persi.
 
 Palestra (programma col metodo 6-8-10-12): ogni peso o ripetizione cambiati mentre ti alleni si salvano subito sull'esercizio
 del muscolo (`usati`, anche senza spuntare la serie) e l'allenamento dopo parte da lì (`prossimi(e)`: usati, se no dal ×5).
