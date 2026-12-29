@@ -89,9 +89,9 @@ sulle spese della vacanza (`quota`, rimborsi `t:'rb'` con `gid`): nel totale con
 
 Pulsante "Cancella" (Dashboard › Impostazioni, una volta sola): svuota Locali (`locali/locali`) e lo nasconde; nel Bilancio
 (`pulisciDati` in bilancio/index.html, chiamata dalla Dashboard) toglie le entrate che non vengono da Lavoro (`lav`) e non sono
-di Costamed, Medov, Costa Crociere o CFFT, tutti i movimenti (uscite ed entrate) delle categorie Trading, Serate, Locali, Zona
-Calda e Investimenti (`CAT_VIA`; non le spese delle vacanze; chi aveva già premuto Cancella li perde una volta all'apertura,
-`S.opz.pulito2`), Investimenti (sezione `inv`, conti del gruppo Investimenti, anche dalle foto mensili)
+di Costamed, Medov, Costa Crociere o CFFT, tutti i movimenti (uscite ed entrate) delle categorie Trading, Locali, Zona
+Calda e Investimenti (`CAT_VIA`) e di Lavoro › Serate (`lavoroSerate`; non Pasti fuori › Serate, non le spese delle vacanze;
+chi aveva già premuto Cancella li perde una volta all'apertura, `S.opz.pulito3`), Investimenti (sezione `inv`, conti del gruppo Investimenti, anche dalle foto mensili)
 e Trading, con le sezioni; cancella tutti i backup (cloud e dispositivo) e ne fa uno nuovo. Segno: `dashboard/pulizia` (cloud),
 `S.opz.pulito` (Bilancio) e `localStorage dg:pulizia`: con il segno Locali, Investimenti, Trading e il pulsante non si vedono più.
 
