@@ -441,8 +441,10 @@ function vistaFatture(){
   const perAg = new Map(); da.forEach(g => { const k = g.agenzia || '–'; if (!perAg.has(k)) perAg.set(k, []); perAg.get(k).push(g); });
   const perFatt = new Map(); fatt.forEach(g => { const k = (g.agenzia || '–') + '|' + (g.fattura || ''); if (!perFatt.has(k)) perFatt.set(k, []); perFatt.get(k).push(g); });
   const pagate = ordinate().filter(g => g.stato === 'pagato');
-  return `<div class="sez" style="margin-top:0"><h2>Da fatturare</h2><small>${eur(somma(da, totale))}</small></div>
-    ${[...perAg].map(([a, l]) => `<section class="gruppo glass"><div class="testa"><b>${logoAg(a)}${esc(a)}</b><span class="mono">${eur(somma(l, totale))}</span></div>
+  // da fatturare: gli importi lordi, quelli che si scrivono in fattura (il netto è quello che arriva, in "Fatturate, da incassare")
+  const lordo = g => num(g.lordo) || 0;
+  return `<div class="sez" style="margin-top:0"><h2>Da fatturare</h2><small>lordo ${eur(somma(da, lordo))}</small></div>
+    ${[...perAg].map(([a, l]) => `<section class="gruppo glass"><div class="testa"><b>${logoAg(a)}${esc(a)}</b><span class="mono">lordo ${eur(somma(l, lordo))}</span></div>
       <div class="sotto">${l.length} ${l.length === 1 ? 'giornata' : 'giornate'}: ${l.map(g => fmtD(g.d)).join(', ')}</div>
       <div class="azioni"><button class="btn piccolo" type="button" onclick="fattura(${esc(JSON.stringify(a))})">Fattura…</button></div></section>`).join('') || '<p class="vuoto">Niente da fatturare.</p>'}
     <div class="sez"><h2>Fatturate, da incassare</h2><small>${eur(somma(fatt, totale))}</small></div>
@@ -634,14 +636,14 @@ addEventListener('message', e => {
 function fattura(ag){
   const l = ordinate().filter(g => statoDi(g) === 'da' && (g.agenzia || '–') === ag);
   apri('Fattura · ' + ag, `<div class="campi"><label>N. fattura<input id="f-n" placeholder="Es. 12/2026"></label><label>Data<input id="f-d" type="date" value="${oggiISO()}"></label></div>
-    <div class="scelte">${l.map(g => `<label><input type="checkbox" value="${g.id}" checked onchange="totFattura()"><span style="flex:1">${fmtD(g.d)} · ${esc(g.nave || 'nave da inserire')}${g.tipo ? ' · ' + esc(g.tipo) : ''}</span><b class="mono">${eur(totale(g))}</b></label>`).join('')}</div>
+    <div class="scelte">${l.map(g => `<label><input type="checkbox" value="${g.id}" checked onchange="totFattura()"><span style="flex:1">${fmtD(g.d)} · ${esc(g.nave || 'nave da inserire')}${g.tipo ? ' · ' + esc(g.tipo) : ''}</span><b class="mono">${num(g.lordo) != null ? eur(num(g.lordo)) : 'lordo da inserire'}</b></label>`).join('')}</div>
     <div class="conti" id="f-c"></div>
     <div class="azioni"><button class="btn" type="button" onclick="confermaFattura()">Segna fatturate</button></div>`);
   totFattura();
 }
 function totFattura(){
   const ids = [...document.querySelectorAll('.scelte input:checked')].map(i => i.value), l = L.giornate.filter(g => ids.includes(g.id));
-  $('f-c').innerHTML = `<span>${l.length} ${l.length === 1 ? 'giornata' : 'giornate'}</span><span>Lordo <b class="mono">${eur(somma(l, g => num(g.lordo)))}</b></span><span>Totale <b class="mono">${eur(somma(l, totale))}</b></span>`;
+  $('f-c').innerHTML = `<span>${l.length} ${l.length === 1 ? 'giornata' : 'giornate'}</span><span>Totale lordo da fatturare <b class="mono">${eur(somma(l, g => num(g.lordo) || 0))}</b></span>`;
 }
 function confermaFattura(){
   const ids = [...document.querySelectorAll('.scelte input:checked')].map(i => i.value); if (!ids.length) return toast('Scegli almeno una giornata');

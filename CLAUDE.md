@@ -100,6 +100,9 @@ controllarla e solo allora cancella. Recupero: Dashboard con `#recupero` nell'in
 `apriRiserva` + `ripristina`, poi `dashboard/pulizia` = `{ripreso}` (le regole non lasciano cancellare la voce: vale pulito solo
 se `il` è più recente di `ripreso`) e via `dg:pulizia`: tornano tutto e il pulsante Cancella. Password dimenticata = dati persi.
 
+Lavoro › Fatture: in "Da fatturare" e nella finestra "Fattura…" solo importi **lordi** (quelli scritti in fattura): righe, totale
+lordo da fatturare; niente netto né extra. Il netto resta in "Fatturate, da incassare" (quello che arriva).
+
 Palestra (programma col metodo 6-8-10-12): ogni peso o ripetizione cambiati mentre ti alleni si salvano subito sull'esercizio
 del muscolo (`usati`, anche senza spuntare la serie) e l'allenamento dopo parte da lì (`prossimi(e)`: usati, se no dal ×5).
 Cambiando il ×5 in Programma gli `usati` di quell'esercizio si azzerano e si riparte dal ×5 nuovo.
