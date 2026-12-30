@@ -116,6 +116,10 @@
   .cap-formule .r span{white-space:normal}
   #org-tit .cap-parti{display:block;font-size:13px;font-weight:500;color:var(--ink2);margin-top:3px;letter-spacing:0;text-transform:none}
   .tav .g small.cap-parti-r{display:block;color:var(--tile-ink)}
+  .cap-chi{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+  .cap-chi button{min-height:36px;padding:0 13px}
+  .cap-chi button.on{background:var(--acc);color:#fff;border-color:transparent}
+  .cap-chi-tot{margin:-4px 0 12px;font-weight:700;color:var(--ink2)}
   .cap-formule .r span small{display:block;font-weight:600;white-space:normal}
   .listino-dlg .filtri{margin:2px 0 8px}
   .li-nota{margin:0 0 8px;font-size:12px;color:rgba(255,255,255,.65)}
@@ -457,7 +461,8 @@
     <div class="box-h"><h2 id="cp-tit">Nuova prenotazione</h2><button class="tondo" type="button" data-chiudi aria-label="Chiudi">✕</button></div>
     <div class="campi">
       <label class="tutta">Nome<input id="cp-nome" type="text" maxlength="80" autocomplete="off" placeholder="es. Marco Rossi (gruppo)"></label>
-      <label class="tutta">Telefono<input id="cp-tel" type="tel" maxlength="30" autocomplete="off" placeholder="es. 351 …"></label>
+      <label>Telefono<input id="cp-tel" type="tel" maxlength="30" autocomplete="off" placeholder="es. 351 …"></label>
+      <label>Di chi<select id="cp-chi"><option value="">—</option><option>Giordano</option><option>David</option></select></label>
     </div>
     <p class="cp-sez">Formule · quante persone, tavoli o camere</p>
     <div class="cp-righe" id="cp-righe"></div>
@@ -756,7 +761,7 @@
         formule: fo.filter((x) => x && x.id && x.nome).map((x) => ({ id: String(x.id), nome: String(x.nome).slice(0, 80), nota: String(x.nota || "").slice(0, 120), cent: Number.isInteger(x.cent) && x.cent >= 0 ? x.cent : 0, unita: ["persona", "tavolo", "camera"].includes(x.unita) ? x.unita : "persona" })),
         prenotazioni: (Array.isArray(c.prenotazioni) ? c.prenotazioni : []).filter((x) => x && x.id).map((x) => ({ id: String(x.id), nome: String(x.nome || "").slice(0, 80), tel: String(x.tel || "").slice(0, 30),
           righe: Object.fromEntries(Object.entries(x.righe || {}).filter(([k, q]) => Number.isInteger(q) && q > 0).map(([k, q]) => [String(k), q])),
-          acconto: Number.isInteger(x.acconto) && x.acconto > 0 ? x.acconto : 0, metodo: CAP_METODI[x.metodo] ? x.metodo : "cash", metodoSaldo: CAP_METODI[x.metodoSaldo] ? x.metodoSaldo : (CAP_METODI[x.metodo] ? x.metodo : "cash"), saldata: !!x.saldata, nota: String(x.nota || "").slice(0, 200) })),
+          acconto: Number.isInteger(x.acconto) && x.acconto > 0 ? x.acconto : 0, metodo: CAP_METODI[x.metodo] ? x.metodo : "cash", metodoSaldo: CAP_METODI[x.metodoSaldo] ? x.metodoSaldo : (CAP_METODI[x.metodo] ? x.metodo : "cash"), saldata: !!x.saldata, nota: String(x.nota || "").slice(0, 200), chi: ZC_SOCI.includes(x.chi) ? x.chi : "" })),
       };
     }
     INCASSI = (d.incassi || []).filter((x) => x && x.id && x.serata && Number.isInteger(x.cent) && x.cent > 0)
@@ -1207,6 +1212,9 @@
   // quanto è entrato con un metodo: l'acconto col suo metodo, il resto (se saldata) col metodo del saldo
   const metodoPren = (p, m) => { const acc = Math.min(p.acconto || 0, totPren(p)); return (p.metodo === m ? acc : 0) + (p.saldata && p.metodoSaldo === m ? totPren(p) - acc : 0); };
   const personePren = (p) => Object.entries(p.righe || {}).reduce((a, [k, q]) => a + postiDi(capFormula(k)) * q, 0);
+  // di chi è la prenotazione (Giordano o David): filtro dell'elenco ("" = tutte, "nessuno" = senza nome)
+  let capChi = "";
+  const diChi = (p, c) => (c === "nessuno" ? !p.chi : p.chi === c);
   const unitaTesto = (f, q) => q + " " + (f.unita === "tavolo" ? (q === 1 ? "tavolo" : "tavoli") : f.unita === "camera" ? (q === 1 ? "camera" : "camere") : (q === 1 ? "persona" : "persone"));
   function disegnaCapodanno(kpi, rb, box) {
     $("org-sera-h").hidden = false; $("org-sera-mod").hidden = true;
@@ -1216,6 +1224,7 @@
     kpi.appendChild(tile("Prenotazioni", "+ Aggiungi", String(pr.length), pr.length ? (nav ? "navetta " + nav + " · " : "") + "tocca per aggiungerne una" : "Nessuna: tocca per aggiungerne una", true, [() => apriPrenotazione(null), "Aggiungi una prenotazione per Capodanno"]));
     const parti = pr.reduce((o, p) => { const x = partiPren(p); Object.keys(o).forEach((k) => { o[k] += x[k]; }); return o; }, { cene: 0, navetta: 0, camere: 0 });
     kpi.appendChild(tile("Totale prenotato", "Capodanno", soldi(tot), pr.length ? partiTesto(parti, false).replace(/^./, (c) => c.toUpperCase()) : "—"));
+    kpi.appendChild(tile("Totale senza navetta", "cene, ingressi e camere", soldi(tot - parti.navetta), pr.length ? ZC_SOCI.map((n) => n + " " + soldi(pr.filter((p) => p.chi === n).reduce((a, p) => a + totPren(p) - partiPren(p).navetta, 0))).join(" · ") : "—"));
     kpi.appendChild(tile("Incassato", "Acconti e saldi", soldi(inc), (() => { if (!inc) return "Niente ancora"; return Object.keys(CAP_METODI).map((m) => [m, pr.reduce((a, p) => a + metodoPren(p, m), 0)]).filter(([m, v]) => v || m !== "bonifico").sort((a, b) => ["pos", "cash", "bonifico"].indexOf(a[0]) - ["pos", "cash", "bonifico"].indexOf(b[0])).map(([m, v]) => CAP_METODI[m] + " " + soldi(v)).join(" · "); })()));
     kpi.appendChild(tile("Da incassare", "Capodanno", soldi(tot - inc), pr.filter((p) => !p.saldata && totPren(p) > (p.acconto || 0)).length + " da saldare"));
     { const det = CAP.formule.filter((f) => postiDi(f)).map((f) => [f, pr.reduce((a, p) => a + ((p.righe || {})[f.id] || 0), 0)]).filter(([, q]) => q)
@@ -1223,6 +1232,10 @@
       kpi.appendChild(tile("Persone prenotate", "tutti gli ingressi", String(pers), pers ? det : "Nessun ingresso ancora")); }
     // per formula: quante e quanto
     const righe = CAP.formule.map((f) => { const q = pr.reduce((a, p) => a + ((p.righe || {})[f.id] || 0), 0); return [f.nome, f.cent * q, q ? unitaTesto(f, q) + " · " + soldi(f.cent) + (f.unita === "persona" ? " a persona" : "") : ""]; }).filter((r) => r[1]);
+    { const chi = [...ZC_SOCI, "nessuno"].map((c) => [c, pr.filter((p) => diChi(p, c))]).filter(([c, l]) => l.length || c !== "nessuno");
+      const rr = chi.map(([c, l]) => { const t = l.reduce((a, p) => a + totPren(p), 0), n = l.reduce((a, p) => a + partiPren(p).navetta, 0), i = l.reduce((a, p) => a + incassatoPren(p), 0), ps = l.reduce((a, p) => a + personePren(p), 0);
+        return [c === "nessuno" ? "Senza nome" : c, t - n, l.length ? ps + (ps === 1 ? " persona" : " persone") + " · " + l.length + " pren." + (n ? " · navetta " + soldi(n) : "") + " · incassato " + soldi(i) : "nessuna prenotazione"]; });
+      rb.appendChild(riepilogo("Giordano e David · senza navetta", rr, tot - parti.navetta, "")); }
     rb.appendChild(riepilogo("Per formula", righe, tot, "Le prenotazioni compaiono qui divise per formula."));
     // le formule del sito con i prezzi (si cambiano)
     const fo = el("div", "riep cap-formule"); const h = el("div", "cap-h"); h.appendChild(el("h3", "", "Formule e prezzi"));
@@ -1239,12 +1252,20 @@
     $("org-tit").textContent = pr.length ? "Prenotazioni · " + pr.length : "Prenotazioni";
     if (pr.length) $("org-tit").appendChild(el("small", "cap-parti", partiTesto(parti, true)));
     if (!pr.length) { box.appendChild(el("div", "vuoto", "Nessuna prenotazione. Premi «Aggiungi prenotazione»: nome, telefono, formule e persone, navetta, acconto.")); return; }
+    const fc = el("div", "cap-chi");
+    [["", "Tutte"], ...ZC_SOCI.map((n) => [n, n]), ...(pr.some((p) => !p.chi) ? [["nessuno", "Senza nome"]] : [])].forEach(([v, n]) => {
+      const q = v ? pr.filter((p) => diChi(p, v)).length : pr.length, b = el("button", "sec" + (capChi === v ? " on" : ""), n + " · " + q); b.type = "button"; b.setAttribute("aria-pressed", capChi === v ? "true" : "false");
+      b.addEventListener("click", () => { capChi = v; disegna(); }); fc.appendChild(b); });
+    box.appendChild(fc);
+    if (capChi && !pr.some((p) => diChi(p, capChi))) capChi = "";
+    const vis = capChi ? pr.filter((p) => diChi(p, capChi)) : pr;
+    if (capChi) { const t = vis.reduce((a, p) => a + totPren(p), 0), n = vis.reduce((a, p) => a + partiPren(p).navetta, 0); box.appendChild(el("p", "cap-chi-tot", (capChi === "nessuno" ? "Senza nome" : capChi) + ": " + soldi(t) + " · senza navetta " + soldi(t - n))); }
     const s = el("div", "serata");
-    pr.slice().sort((a, b) => a.nome.localeCompare(b.nome, "it")).forEach((p) => {
+    vis.slice().sort((a, b) => a.nome.localeCompare(b.nome, "it")).forEach((p) => {
       const r = el("div", "tav spesa"), t = totPren(p), resto = t - incassatoPren(p);
       r.appendChild(el("span", "ic", sigla(p.nome || "?")));
       const tt = el("div", "t"); tt.appendChild(el("div", "", p.nome || "Senza nome"));
-      tt.appendChild(el("small", "", [p.tel, Object.entries(p.righe || {}).map(([k, q]) => { const f = capFormula(k); return f ? f.nome.replace(/^Cena di gran gala /, "Gala ") + " ×" + q : ""; }).filter(Boolean).join(", "), p.nota].filter(Boolean).join(" · ")));
+      tt.appendChild(el("small", "", [p.chi, p.tel, Object.entries(p.righe || {}).map(([k, q]) => { const f = capFormula(k); return f ? f.nome.replace(/^Cena di gran gala /, "Gala ") + " ×" + q : ""; }).filter(Boolean).join(", "), p.nota].filter(Boolean).join(" · ")));
       r.appendChild(tt);
       const gb = el("div", "g"), pp = partiPren(p); gb.appendChild(el("b", "mono", soldi(t)));
       if (pp.navetta || pp.camere) gb.appendChild(el("small", "cap-parti-r", partiTesto(pp, false))); gb.appendChild(el("small", "", p.saldata ? "saldo " + CAP_METODI[p.metodoSaldo] : (p.acconto ? "acconto " + soldi(p.acconto) + " " + CAP_METODI[p.metodo] + " · saldo " : "saldo ") + CAP_METODI[p.metodoSaldo])); r.appendChild(gb);
@@ -1266,6 +1287,7 @@
     $("cp-nome").value = p ? p.nome : ""; $("cp-tel").value = p ? p.tel : ""; $("cp-nota").value = p ? p.nota : "";
     $("cp-acconto").value = p && p.acconto ? (p.acconto / 100).toFixed(2).replace(".", ",").replace(",00", "") : "";
     $("cp-metodo").value = p ? p.metodo : "cash"; $("cp-msaldo").value = p ? p.metodoSaldo : "cash"; $("cp-saldata").checked = !!(p && p.saldata);
+    $("cp-chi").value = p ? (p.chi || "") : (capChi && capChi !== "nessuno" ? capChi : "");
     const g = $("cp-righe"); g.innerHTML = "";
     CAP.formule.forEach((f) => {
       const l = el("label", "cp-riga"), sp = el("span", "", f.nome); sp.appendChild(el("small", "", soldi(f.cent) + (f.unita === "persona" ? " a persona" : f.unita === "tavolo" ? " a tavolo" : " a camera") + (f.nota ? " · " + f.nota : "")));
@@ -1286,7 +1308,7 @@
     if (!Object.keys(righe).length) { err.textContent = "Scegli almeno una formula (quante persone, tavoli o camere)."; return; }
     const acc = $("cp-acconto").value.trim() ? leggiEuro($("cp-acconto").value) : 0;
     if (acc == null || acc < 0) { err.textContent = "Scrivi l'acconto, per esempio 100 o 250,50."; return; }
-    const dati = { nome, tel: $("cp-tel").value.trim().slice(0, 30), righe, acconto: acc || 0, metodo: CAP_METODI[$("cp-metodo").value] ? $("cp-metodo").value : "cash", metodoSaldo: CAP_METODI[$("cp-msaldo").value] ? $("cp-msaldo").value : "cash", saldata: $("cp-saldata").checked, nota: $("cp-nota").value.trim().replace(/\s+/g, " ").slice(0, 200) };
+    const dati = { nome, tel: $("cp-tel").value.trim().slice(0, 30), righe, acconto: acc || 0, metodo: CAP_METODI[$("cp-metodo").value] ? $("cp-metodo").value : "cash", metodoSaldo: CAP_METODI[$("cp-msaldo").value] ? $("cp-msaldo").value : "cash", saldata: $("cp-saldata").checked, chi: ZC_SOCI.includes($("cp-chi").value) ? $("cp-chi").value : "", nota: $("cp-nota").value.trim().replace(/\s+/g, " ").slice(0, 200) };
     const b = $("cp-salva"); b.disabled = true; b.textContent = "Salvo…"; err.textContent = "";
     try {
       const id = prenMod ? prenMod.id : nuovoId();
