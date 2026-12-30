@@ -1242,13 +1242,6 @@
     const mod = el("button", "stato", "Cambia prezzi"); mod.type = "button"; mod.addEventListener("click", apriPrezzi); h.appendChild(mod); fo.appendChild(h);
     CAP.formule.forEach((f) => { const r = el("div", "r"), sp = el("span", "", f.nome); if (f.nota) sp.appendChild(el("small", "", f.nota)); r.appendChild(sp); r.appendChild(el("b", "mono", soldi(f.cent) + (f.unita === "persona" ? " a pers." : ""))); fo.appendChild(r); });
     rb.appendChild(fo);
-    // la serata del 31 dicembre (spese e incassi della sera)
-    const se = SERATE.find((x) => x.data === CAP_DATA), ln = el("div", "riep");
-    ln.appendChild(el("h3", "", "Spese e incassi della sera"));
-    ln.appendChild(el("div", "nulla", se ? "Le spese (sala, DJ, service…) e gli incassi della sera stanno nella serata del 31 dicembre." : "Crea la serata del 31 dicembre per segnare spese e incassi della sera."));
-    const bt = el("button", "stato anticipata", se ? "Apri " + se.nome : "Crea la serata del 31 dicembre"); bt.type = "button";
-    bt.addEventListener("click", () => { if (se) { zcSel = se.id; disegna(); return; } apriSerata(null); setTimeout(() => { try { $("se-nome").value = "Capodanno"; $("se-data").value = CAP_DATA; } catch (e) {} }, 30); });
-    ln.appendChild(bt); rb.appendChild(ln);
     $("org-tit").textContent = pr.length ? "Prenotazioni · " + pr.length : "Prenotazioni";
     if (pr.length) $("org-tit").appendChild(el("small", "cap-parti", partiTesto(parti, true)));
     if (!pr.length) { box.appendChild(el("div", "vuoto", "Nessuna prenotazione. Premi «Aggiungi prenotazione»: nome, telefono, formule e persone, navetta, acconto.")); return; }
