@@ -118,6 +118,8 @@
   .tav .g small.cap-parti-r{display:block;color:var(--tile-ink)}
   .cap-chi{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
   .cap-chi button{min-height:36px;padding:0 13px}
+  .cap-ord{align-items:center}
+  .cap-ord span{font-size:13px;font-weight:700;color:var(--ink2);margin-right:2px}
   .cap-chi button.on{background:var(--acc);color:#fff;border-color:transparent}
   .cap-chi-tot{margin:-4px 0 12px;font-weight:700;color:var(--ink2)}
   .cap-formule .r span small{display:block;font-weight:600;white-space:normal}
@@ -1214,6 +1216,13 @@
   const personePren = (p) => Object.entries(p.righe || {}).reduce((a, [k, q]) => a + postiDi(capFormula(k)) * q, 0);
   // di chi è la prenotazione (Giordano o David): filtro dell'elenco ("" = tutte, "nessuno" = senza nome)
   let capChi = "";
+  // ordine dell'elenco: "su" dalla prima prenotata, "giu" dall'ultima, "az" per nome (ricordato su questo dispositivo)
+  let capOrd = (() => { try { return localStorage.getItem("loc:capOrd") || "su"; } catch (e) { return "su"; } })();
+  // quando è stata segnata: dall'id (t + Date.now in base 36), se no l'ordine in cui è stata aggiunta
+  const quandoPren = (p) => { const m = /^t([0-9a-z]{8})/.exec(p.id || ""), n = m ? parseInt(m[1], 36) : NaN; return n > 1.5e12 && n < 4e12 ? n : null; };
+  const ordinePren = (l) => { const pos = new Map(CAP.prenotazioni.map((p, i) => [p.id, i])), k = (p) => [quandoPren(p) ?? 0, pos.get(p.id) ?? 0];
+    const cron = (a, b) => { const x = k(a), y = k(b); return x[0] && y[0] ? x[0] - y[0] : x[1] - y[1]; };
+    return l.slice().sort(capOrd === "az" ? (a, b) => a.nome.localeCompare(b.nome, "it") : capOrd === "giu" ? (a, b) => cron(b, a) : cron); };
   const diChi = (p, c) => (c === "nessuno" ? !p.chi : p.chi === c);
   const unitaTesto = (f, q) => q + " " + (f.unita === "tavolo" ? (q === 1 ? "tavolo" : "tavoli") : f.unita === "camera" ? (q === 1 ? "camera" : "camere") : (q === 1 ? "persona" : "persone"));
   function disegnaCapodanno(kpi, rb, box) {
@@ -1253,12 +1262,18 @@
     if (capChi && !pr.some((p) => diChi(p, capChi))) capChi = "";
     const vis = capChi ? pr.filter((p) => diChi(p, capChi)) : pr;
     if (capChi) { const t = vis.reduce((a, p) => a + totPren(p), 0), n = vis.reduce((a, p) => a + partiPren(p).navetta, 0); box.appendChild(el("p", "cap-chi-tot", (capChi === "nessuno" ? "Senza nome" : capChi) + ": " + soldi(t) + " · senza navetta " + soldi(t - n))); }
+    const fOrd = el("div", "cap-chi cap-ord"); fOrd.appendChild(el("span", "", "Ordine"));
+    [["su", "Dalla prima"], ["giu", "Dall'ultima"], ["az", "A–Z"]].forEach(([v, n]) => {
+      const b = el("button", "sec" + (capOrd === v ? " on" : ""), n); b.type = "button"; b.setAttribute("aria-pressed", capOrd === v ? "true" : "false");
+      b.addEventListener("click", () => { capOrd = v; try { localStorage.setItem("loc:capOrd", v); } catch (e) {} disegna(); }); fOrd.appendChild(b); });
+    box.appendChild(fOrd);
     const s = el("div", "serata");
-    vis.slice().sort((a, b) => a.nome.localeCompare(b.nome, "it")).forEach((p) => {
+    ordinePren(vis).forEach((p) => {
       const r = el("div", "tav spesa"), t = totPren(p), resto = t - incassatoPren(p);
       r.appendChild(el("span", "ic", sigla(p.nome || "?")));
       const tt = el("div", "t"); tt.appendChild(el("div", "", p.nome || "Senza nome"));
-      tt.appendChild(el("small", "", [p.chi, p.tel, Object.entries(p.righe || {}).map(([k, q]) => { const f = capFormula(k); return f ? f.nome.replace(/^Cena di gran gala /, "Gala ") + " ×" + q : ""; }).filter(Boolean).join(", "), p.nota].filter(Boolean).join(" · ")));
+      const qd = quandoPren(p);
+      tt.appendChild(el("small", "", [qd ? "prenotata il " + new Date(qd).toLocaleDateString("it-IT", { day: "numeric", month: "short" }) : "", p.chi, p.tel, Object.entries(p.righe || {}).map(([k, q]) => { const f = capFormula(k); return f ? f.nome.replace(/^Cena di gran gala /, "Gala ") + " ×" + q : ""; }).filter(Boolean).join(", "), p.nota].filter(Boolean).join(" · ")));
       r.appendChild(tt);
       const gb = el("div", "g"), pp = partiPren(p); gb.appendChild(el("b", "mono", soldi(t)));
       if (pp.navetta || pp.camere) gb.appendChild(el("small", "cap-parti-r", partiTesto(pp, false))); gb.appendChild(el("small", "", p.saldata ? "saldo " + CAP_METODI[p.metodoSaldo] : (p.acconto ? "acconto " + soldi(p.acconto) + " " + CAP_METODI[p.metodo] + " · saldo " : "saldo ") + CAP_METODI[p.metodoSaldo])); r.appendChild(gb);
